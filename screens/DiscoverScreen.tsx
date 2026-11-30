@@ -1749,7 +1749,8 @@ export const DiscoverScreen: React.FC<Props> = ({
             {active && (
               <CardGL
                 homeFinish
-                backScale={1.08}
+                // 裏面の倍率は渡さない（CardGL の computeBackScale＝上限 1.28 に任せる）。
+                // 再生画面・コレクションは「ホームの 1.28 倍」で裏面の実寸を揃えている
                 mode="flip"
                 backStyle="aluminum"
                 frontUri={active.artworkUrl}
@@ -2098,9 +2099,7 @@ export const DiscoverScreen: React.FC<Props> = ({
               align="center"
               maxFontSizeMultiplier={1.4}
             />
-            {!!shown?.artistName && (
-              <Text style={styles.artistName} numberOfLines={1} maxFontSizeMultiplier={1.4}>{shown.artistName}</Text>
-            )}
+            {/* 曲名の下の作家名は 2026-11-30 代表指示で外した（作家名はカード裏面にある） */}
           </RNAnimated.View>
         </RNAnimated.View>
 
@@ -2229,7 +2228,6 @@ const styles = StyleSheet.create({
   // 曲名と作家名は中央揃え（2026-10-18 岡さん指定。ほかの UI がすべて中央揃えのため）。
   // 左右の余白を同じにして画面の中心に置く。縦位置は JSX 側でカードの上端から決める。
   texts: { position: 'absolute', left: TITLE_SIDE_INSET, right: TITLE_SIDE_INSET, alignItems: 'center' },
-  artistName: { marginTop: 3, color: C.sub, fontSize: 11, lineHeight: 16, letterSpacing: 0.9, fontFamily: JP_SERIF_FONT, textAlign: 'center' },
   // .title: 18px / 字間.05em / text-shadow 0 1px 10px rgba(0,0,0,.5)
   title: {
     fontSize: 20,
