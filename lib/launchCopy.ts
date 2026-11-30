@@ -73,6 +73,15 @@ const EN: Record<string,string> = {"Google で続ける":"Continue with Google",
   "メールアドレスまたはパスワードが一致しません。": "Your email address or password is incorrect.",
   "処理を完了できませんでした。もう一度お試しください。": "Unable to complete this action. Please try again.",
   "ログインを完了できませんでした。もう一度お試しください。": "Unable to sign in. Please try again.",
-  "調律": "TUNING"
+  "調律": "TUNING",
+  "利用規約とプライバシーポリシーに同意します": "I agree to the Terms of Use and Privacy Policy",
+  "新規作成・Google・Apple で続けるには、同意のチェックが必要です。": "Please check the box above to create an account or continue with Google or Apple.",
+  "利用規約とプライバシーポリシーを改定しました。": "Our Terms of Use and Privacy Policy have been updated.",
+  "利用規約とプライバシーポリシーをご確認ください。": "Please review our Terms of Use and Privacy Policy.",
+  "引き続きご利用いただくには、利用規約およびプライバシーポリシーへの同意が必要です。": "To keep using FluxRing, please agree to the Terms of Use and Privacy Policy.",
+  "改定後の内容をご確認のうえ、同意をお願いします。": "Please review the updated documents and agree to continue.",
+  "同意いただけない場合、本アプリをご利用いただけません。購入済みの作品は、同意後に引き続きご利用いただけます。": "You must agree to use the app. Your purchased works will be available again once you agree.",
+  "サインアウト": "Sign out",
+  "同意を記録できませんでした。電波の状況をご確認ください。": "Unable to save your agreement. Check your internet connection."
 };
 export function useLaunchCopy() { const {lang} = useI18n(); return (text: string) => lang === 'en' ? EN[text.trim()] ?? text : text; }

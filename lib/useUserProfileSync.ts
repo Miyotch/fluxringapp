@@ -11,7 +11,9 @@
  *   updatedAt だけを上書きする。user_type・admin・created_time は
  *   触らない（運営が個別に付与した権限や本来の作成日時を壊さないため）。
  * ・ドキュメントが無い場合だけ user_type:'free' / admin:false /
- *   created_time を新規作成として付与する。
+ *   created_time を新規作成として付与する。このときも merge で書く。
+ *   新規登録の直後は規約同意（lib/termsConsent.ts の termsConsent）が
+ *   getDoc と setDoc のあいだに先に書かれることがあり、merge なしだと消してしまう。
  * ・サインアウトでは何もしない（ドキュメントは残す＝退会とサインアウトを
  *   区別する。退会時の削除は lib/firebaseAuth.ts の deleteAccount 側の関心）。
  * ・書き込みに失敗しても（Firestore ルール未整備・オフライン等）アプリの
@@ -55,6 +57,6 @@ async function syncUserProfile(user: User): Promise<void> {
       user_type: 'free',
       admin: false,
       created_time: serverTimestamp(),
-    });
+    }, { merge: true });
   }
 }

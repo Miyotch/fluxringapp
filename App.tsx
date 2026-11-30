@@ -47,7 +47,9 @@ import { prefetchArt } from './lib/artPrefetch';
 import { ANIM, HOME_INTRO } from './constants/design-tokens';
 
 import { Footer, TabKey } from './components/Footer';
-import { IntroPreview, LaunchFlow, LaunchScreen, ConsentJoin } from './screens/LaunchFlow';
+import { IntroPreview, LaunchFlow, LaunchScreen } from './screens/LaunchFlow';
+import { TermsConsentDialog } from './components/TermsConsentDialog';
+import { useTermsConsentGate } from './lib/termsConsent';
 import { DiscoverScreen, isTrackOnSale, orderHomeTracks } from './screens/DiscoverScreen';
 import { CollectionScreen, CollectionItem } from './screens/CollectionScreen';
 import { MediaScreen } from './screens/MediaScreen';
@@ -84,11 +86,10 @@ type TabScreen = TabKey;
 // タブの上に重ねるモーダル的画面
 type Overlay = 'story' | 'player' | 'artist' | null;
 
-// 規約・PP の現行バージョン（重要事項の同意型パネルの施行日）。
-// 同意済みバージョンがこれと異なると起動時に consent 画面を出す。
-const TERMS_VERSION = '2026-08-01';
+// 規約・PP への同意は端末ではなく Firestore（users/{uid}.termsConsent）に記録し、
+// legal_docs の version と比べる（lib/termsConsent.ts）。以前の端末保存のキー
+// 'fr.agreedTermsVersion' はもう読まない。
 const KEY_ONBOARDED = 'fr.onboardingDone';
-const KEY_AGREED = 'fr.agreedTermsVersion';
 
 function AppInner() {
   const t = useT();
@@ -144,9 +145,8 @@ function AppInner() {
       useNativeDriver: true,
     }).start();
   }, [phase, footerFade]);
-  // launch 後に見せる画面。null=判定中（セッション/オンボ済み/同意状態を確定するまで）
+  // launch 後に見せる画面。null=判定中（セッション/オンボ済みを確定するまで）
   const [launchScreen, setLaunchScreen] = useState<LaunchScreen | null>(null);
-  const [consentJoin, setConsentJoin] = useState<ConsentJoin>('new');
   const [tab, setTab] = useState<TabScreen>('home');
   /** ホームだけフッターを透明にして画面へかぶせる（星空が裏まで続く） */
   const homeFooterFloats = tab === 'home';
@@ -264,6 +264,11 @@ function AppInner() {
   // メディア「あなた宛」のお知らせ。管理画面「お知らせ」（Firestore の notifications）から読む。
   // 未読が1件でもあれば、フッターのメディアタブへ赤バッジを出し、開いて読むと消える。
   const { notices, hasUnread: hasUnreadNotices, markRead: markNoticeRead } = useNotices();
+
+  // 利用規約・プライバシーポリシーの再同意（既存ユーザー）。アプリ本体に入っている
+  // あいだだけ判定し、必要な版に同意していなければダイアログを重ねる。
+  // 起動時はもちろん、開いたまま管理画面で version が上がったときもその場で出る。
+  const termsGate = useTermsConsentGate(phase === 'app');
 
   // カード裏面の作家名タップ → 作家一覧を経由せず、その作家のプロフィールへ
   // 直接開く（2026-09-19 指示）。
@@ -564,14 +569,12 @@ function AppInner() {
   // 呼ぶので、依存を循環させないよう ref 経由にする。
   const restartLaunchRef = useRef<() => void>(() => {});
 
-  // 起動時の分岐判定: セッション（永続復元を待つ）・オンボ済み・規約同意状態から
-  //   launchScreen（p0 / login / consent / app）と consent の合流先を決める。
+  // 起動時の分岐判定: セッション（永続復元を待つ）・オンボ済みから
+  //   launchScreen（p0 / login / app）を決める。規約の同意はここでは見ない
+  //   （新規は P0 のチェックボックス、既存はアプリ本体の上の TermsConsentDialog）。
   const decideLaunch = useCallback(async () => {
     setLaunchScreen(null);
-    const [onboarded, agreed] = await Promise.all([
-      AsyncStorage.getItem(KEY_ONBOARDED).catch(() => null),
-      AsyncStorage.getItem(KEY_AGREED).catch(() => null),
-    ]);
+    const onboarded = await AsyncStorage.getItem(KEY_ONBOARDED).catch(() => null);
     // 永続セッションの復元を待つ。通信が遅くて終わらないときは、端末に保存済みの
     // ログイン状態を信じて先へ進む（以前は 1.5 秒で未ログイン扱いにしていて、4G だと
     // ログイン済みでも毎回ログイン画面へ送られていた。lib/firebaseAuth.ts 参照）。
@@ -583,13 +586,9 @@ function AppInner() {
         if (!u) restartLaunchRef.current();
       });
     }
-    const needConsent = agreed !== TERMS_VERSION;
     const onboardedDone = onboarded === '1';
 
-    if (needConsent) {
-      setConsentJoin(hasSession ? 'exist' : onboardedDone ? 'login' : 'new');
-      setLaunchScreen('consent');
-    } else if (hasSession) {
+    if (hasSession) {
       setLaunchScreen('app');
     } else if (onboardedDone) {
       setLaunchScreen('login');
@@ -628,21 +627,25 @@ function AppInner() {
     prefetchArtwork();
   }, []);
 
-  // ── フェーズ: 起動フロー（launch → p0 / login / consent / app）──
+  const signOutAndRestart = async () => {
+    try { await signOut(); } catch {}
+    restartLaunch();
+  };
+
+  // 画面の本体。どの分岐の上にも規約の再同意ダイアログを重ねるため、
+  // ここで組んでから下の return で TermsConsentDialog と並べる。
+  const renderScreen = (): React.ReactElement => {
+  // ── フェーズ: 起動フロー（launch → p0 / login / app）──
   if (phase === 'launch') {
     // 判定中・フォント読込中は背景色のみ（すぐに決まる。決まったら LaunchFlow が splash を出す）
     if (!launchScreen || !fontsLoaded || !skiaFontReady) return <View style={styles.launchRoot} />;
     return (
       <LaunchFlow
         initialScreen={launchScreen}
-        consentJoin={consentJoin}
         onEnterApp={goApp}
         onCompleteSignup={() => {
           // 表示名・情景は将来 Firestore へ保存。いまはオンボ完了として記録しアプリへ。
           goApp();
-        }}
-        onAgreeConsent={() => {
-          AsyncStorage.setItem(KEY_AGREED, TERMS_VERSION).catch(() => {});
         }}
       />
     );
@@ -892,10 +895,7 @@ function AppInner() {
                 if (key === 'artist') setOverlay('artist');
                 else setSettingsDetail(key);
               }}
-              onSignOut={async () => {
-                try { await signOut(); } catch {}
-                restartLaunch();
-              }}
+              onSignOut={signOutAndRestart}
             />
           )}
         </View>
@@ -961,6 +961,14 @@ function AppInner() {
       />
       <ToastHost bottom={(playerOpen ? 220 : footerH + (bannerShown ? bannerH : 0)) + 12} />
     </View>
+  );
+  };
+
+  return (
+    <>
+      {renderScreen()}
+      {phase === 'app' && <TermsConsentDialog gate={termsGate} onSignOut={signOutAndRestart} />}
+    </>
   );
 }
 

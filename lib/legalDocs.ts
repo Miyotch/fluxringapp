@@ -7,8 +7,9 @@
  *     ja: { ...中身 },        // 必須。中身の形は下の型（CreditsContent など）
  *     en: { ...中身 },        // 任意。英語表示のときに使い、無ければ ja を出す
  *     published: true,        // false にするとアプリはこのドキュメントを使わない（同梱の文面を出す）
- *     version: 1,             // 版（管理用。アプリは表示しない）
- *     effectiveAt: Timestamp, // 施行日（管理用。アプリは表示しない）
+ *     version: 1,             // 版。terms / privacy は上げると既存ユーザーに再同意を求める（lib/termsConsent.ts）
+ *     effectiveAt: Timestamp, // 施行日。terms / privacy は再同意ダイアログに「◯年◯月◯日 施行」と出す
+ *     changes: { ja: string[], en?: string[] }, // 任意。terms / privacy の改定の要点（再同意ダイアログの箇条書き）
  *     updatedAt: Timestamp,
  *   }
  *

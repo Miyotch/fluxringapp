@@ -8,7 +8,12 @@
  *   ・post   : 登録後 3 ステップ（表示名 → 情景 → 無料カード2枚付与）
  *   ・login  : 登録済・セッションなし（メール/パスワード＋Google/Apple）
  *   ・reset  : パスワード再設定（成否を明かさない文面）
- *   ・consent: 重要事項（同意型）。スキップ不可
+ * 規約同意:
+ *   ・新規: P0 4枚目の「利用規約とプライバシーポリシーに同意します」チェックボックス。
+ *     チェックするまで 新規作成 / Google / Apple は押せない。認証できたら
+ *     lib/termsConsent.recordConsent で users/{uid} に同意の版を記録する。
+ *   ・既存（改定時の再同意）: ここではなく、アプリ本体の上に出すダイアログ
+ *     （components/TermsConsentDialog.tsx。判定は App.tsx の useTermsConsentGate）。
  * 背景は天の川バンド（NebulaBand）。文言は参照 HTML を verbatim 踏襲。
  *
  * 認証: メールは lib/firebaseAuth.signIn、Apple は components/AppleButton、
@@ -45,7 +50,7 @@ import Animated, {
   Easing,
   runOnJS,
 } from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient as SvgRadial, Stop, Rect } from 'react-native-svg';
+import Svg, { Defs, RadialGradient as SvgRadial, Stop, Rect, Path } from 'react-native-svg';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -67,6 +72,8 @@ import { useLaunchCopy } from '../lib/launchCopy';
 import { useI18n } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
 import { AuthScreen } from './AuthScreen';
+import { LegalDocModal, type LegalDocKind } from '../components/LegalDocModal';
+import { useRequiredConsent, recordConsent } from '../lib/termsConsent';
 import { HOME_INTRO } from '../constants/design-tokens';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -203,7 +210,9 @@ const GoogleAuthButton: React.FC<{
   onBusy: (b: boolean) => void;
   onError: (m: string | null) => void;
   onAuthenticated: () => void;
-}> = ({ label, busy, onBusy, onError, onAuthenticated }) => {
+  /** 規約に未同意など、押せない状態（薄く出す） */
+  disabled?: boolean;
+}> = ({ label, busy, onBusy, onError, onAuthenticated, disabled = false }) => {
   const l = useLaunchCopy();
   const [, response, promptAsync] = Google.useIdTokenAuthRequest({
     webClientId: GOOGLE_WEB_CLIENT_ID || undefined,
@@ -229,12 +238,13 @@ const GoogleAuthButton: React.FC<{
   }, [response]);
   return (
     <Pressable
-      style={({ pressed }) => [s.btn, pressed && s.btnPressed]}
+      style={({ pressed }) => [s.btn, disabled && s.btnDisabled, pressed && s.btnPressed]}
       onPress={() => {
         onError(null);
         promptAsync();
       }}
-      disabled={busy}
+      disabled={busy || disabled}
+      accessibilityState={{ disabled: busy || disabled }}
     >
       <GoogleIcon size={15} />
       <Text style={s.btnLabel}>{label}</Text>
@@ -250,7 +260,9 @@ const SocialButtons: React.FC<{
   setBusy: (b: boolean) => void;
   setError: (m: string | null) => void;
   onAuthenticated: () => void;
-}> = ({ googleLabel, appleLabel, busy, setBusy, setError, onAuthenticated }) => { const l = useLaunchCopy(); return (
+  /** 規約に未同意など、押せない状態（P0 の同意チェック前） */
+  disabled?: boolean;
+}> = ({ googleLabel, appleLabel, busy, setBusy, setError, onAuthenticated, disabled = false }) => { const l = useLaunchCopy(); return (
   <>
     {isGoogleConfigured ? (
       <GoogleAuthButton
@@ -259,11 +271,13 @@ const SocialButtons: React.FC<{
         onBusy={setBusy}
         onError={setError}
         onAuthenticated={onAuthenticated}
+        disabled={disabled}
       />
     ) : (
       <Pressable
         style={[s.btn, { opacity: 0.5 }]}
         onPress={() => setError('Google クライアントIDが未設定です（app.json の extra.googleAuth）')}
+        disabled={disabled}
       >
         <GoogleIcon size={15} />
         <Text style={s.btnLabel}>{googleLabel}</Text>
@@ -272,11 +286,11 @@ const SocialButtons: React.FC<{
     {APPLE_SIGNIN_ENABLED && (
       <AppleButton
         label={appleLabel ?? l("Apple でログイン")}
-        style={s.btn}
+        style={[s.btn, disabled && s.btnDisabled]}
         pressedStyle={s.btnPressed}
         labelStyle={s.btnLabel}
         iconSize={16}
-        busy={busy}
+        busy={busy || disabled}
         onBusy={setBusy}
         onError={setError}
         onAuthenticated={onAuthenticated}
@@ -290,32 +304,34 @@ const SocialButtons: React.FC<{
 // ══════════════════════════════════════════════════════════════
 
 // 'app' = セッション有効 → launch 後そのままアプリへ（exist モード）
-export type LaunchScreen = 'p0' | 'login' | 'consent' | 'app';
-export type ConsentJoin = 'new' | 'login' | 'exist';
+export type LaunchScreen = 'p0' | 'login' | 'app';
 
 type Props = {
   /** launch 後に最初に見せる画面（App がセッション状態から決定） */
   initialScreen: LaunchScreen;
-  /** consent で同意したあとの合流先 */
-  consentJoin?: ConsentJoin;
   /** セッション有効／認証完了 → アプリへ */
   onEnterApp: () => void;
   /** 新規オンボーディング完了（表示名・情景）→ アプリへ */
   onCompleteSignup: (info: { name: string; scene: string }) => void;
-  /** 規約に同意した（同意バージョンを保存） */
-  onAgreeConsent: () => void;
 };
 
-type Screen = 'launch' | 'p0' | 'auth' | 'post' | 'login' | 'consent';
+type Screen = 'launch' | 'p0' | 'auth' | 'post' | 'login';
 
 export const LaunchFlow: React.FC<Props> = ({
   initialScreen,
-  consentJoin = 'new',
   onEnterApp,
   onCompleteSignup,
-  onAgreeConsent,
 }) => {
   const [screen, setScreen] = useState<Screen>('launch');
+  const { lang } = useI18n();
+
+  // 新規登録の同意（P0 のチェックボックス）を、認証できた直後に記録する。
+  // 記録する版は、チェックした時点で表示していた legal_docs の版（読めなければ同梱の版）。
+  // 書き込みに失敗しても先へは進める。記録が無ければアプリ本体で再同意のダイアログが出る。
+  const required = useRequiredConsent();
+  const recordSignupConsent = useCallback(() => {
+    recordConsent(required.versions, 'signup', lang).catch(() => {});
+  }, [required.versions, lang]);
 
   // ── 出口の暗転 ──
   // アプリ本体へ渡す前に、天の川ごと画面の中身を暗転させる。
@@ -409,7 +425,7 @@ export const LaunchFlow: React.FC<Props> = ({
           アプリへ渡す直前にまとめて暗転させる（leave 参照）。地色は外の
           s.root が持っているので、透けても素の黒は覗かない。 */}
       <RNAnimated.View style={[StyleSheet.absoluteFill, { opacity: leaveOp }]}>
-        {/* 天の川。launch のあいだは opacity 0 で、p0 / login / consent へ
+        {/* 天の川。launch のあいだは opacity 0 で、p0 / login へ
             移るときだけ灯す（skyOp 参照）。ホームへ直行する経路では出ない。 */}
         <RNAnimated.View
           style={[StyleSheet.absoluteFill, { opacity: skyOp }]}
@@ -429,7 +445,11 @@ export const LaunchFlow: React.FC<Props> = ({
         {screen === 'p0' && (
           <P0
             onSignup={() => setScreen('auth')}
-            onEnterApp={leaveToApp}
+            onEnterApp={() => {
+              // P0 の Google / Apple はチェックボックスに同意してからしか押せない
+              recordSignupConsent();
+              leaveToApp();
+            }}
             onToLogin={() => setScreen('login')}
           />
         )}
@@ -438,7 +458,11 @@ export const LaunchFlow: React.FC<Props> = ({
           <AuthScreen
             mode="signup"
             onSwitchMode={() => setScreen('login')}
-            onAuthenticated={() => setScreen('post')}
+            onAuthenticated={() => {
+              // AuthScreen へは P0 の同意チェックを経てしか来ない
+              recordSignupConsent();
+              setScreen('post');
+            }}
           />
         )}
 
@@ -455,18 +479,53 @@ export const LaunchFlow: React.FC<Props> = ({
           />
         )}
 
-        {screen === 'consent' && (
-          <ConsentScreen
-            onAgree={() => {
-              onAgreeConsent();
-              if (consentJoin === 'new') setScreen('p0');
-              else if (consentJoin === 'login') setScreen('login');
-              else leaveToApp();
-            }}
-          />
-        )}
       </RNAnimated.View>
     </View>
+  );
+};
+
+// ══════════════ 規約同意のチェックボックス（P0 4枚目）══════════════
+// 行全体（四角＋文言）を押すとチェックが切り替わる。文言のうち「利用規約」
+// 「プライバシーポリシー」だけは全文を開くリンク（チェックは切り替えない）。
+const AgreeCheckbox: React.FC<{
+  checked: boolean;
+  onToggle: () => void;
+  onOpenDoc: (kind: LegalDocKind) => void;
+}> = ({ checked, onToggle, onOpenDoc }) => {
+  const l = useLaunchCopy();
+  const { lang } = useI18n();
+  const terms = (
+    <Text style={s.agreeLink} onPress={() => onOpenDoc('terms')} suppressHighlighting>
+      {l("利用規約")}
+    </Text>
+  );
+  const privacy = (
+    <Text style={s.agreeLink} onPress={() => onOpenDoc('privacy')} suppressHighlighting>
+      {l("プライバシーポリシー")}
+    </Text>
+  );
+  return (
+    <Pressable
+      onPress={onToggle}
+      hitSlop={6}
+      style={s.checkRow}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={l("利用規約とプライバシーポリシーに同意します")}
+    >
+      <View style={[s.checkBox, checked && s.checkBoxOn]}>
+        {checked && (
+          <Svg width={12} height={12} viewBox="0 0 12 12">
+            <Path d="M2.2 6.3 L4.9 8.9 L9.8 3.4" stroke={C.bg} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        )}
+      </View>
+      {lang === 'ja' ? (
+        <Text style={s.checkText}>{terms}と{privacy}に同意します</Text>
+      ) : (
+        <Text style={s.checkText}>I agree to the {terms} and {privacy}</Text>
+      )}
+    </Pressable>
   );
 };
 
@@ -484,6 +543,10 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
   const [scene, setScene] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 利用規約・プライバシーポリシーへの同意（新規登録の入口）。チェックするまで
+  // 新規作成 / Google / Apple は押せない。全文はリンクから上に重ねて読める
+  const [agreed, setAgreed] = useState(false);
+  const [doc, setDoc] = useState<LegalDocKind | null>(null);
 
   // 情景は 1枚目のあいだ 2.6秒ごとに切替
   useEffect(() => {
@@ -558,9 +621,16 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
           <View style={s.entry}>
             {preview ? <Pressable style={[s.btn, s.btnPri]} onPress={onEnterApp}><Text style={s.btnLabel}>{l("戻る")}</Text></Pressable> : <>
             <Text style={s.entryLead}>{l("はじめましょう。")}</Text>
+            <AgreeCheckbox
+              checked={agreed}
+              onToggle={() => setAgreed((v) => !v)}
+              onOpenDoc={setDoc}
+            />
             <Pressable
-              style={({ pressed }) => [s.btn, s.btnPri, pressed && s.btnPressed]}
+              style={({ pressed }) => [s.btn, s.btnPri, !agreed && s.btnDisabled, pressed && s.btnPressed]}
               onPress={onSignup}
+              disabled={!agreed}
+              accessibilityState={{ disabled: !agreed }}
             >
               <Text style={s.btnLabel}>{l("新規作成")}</Text>
             </Pressable>
@@ -570,9 +640,12 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
               setBusy={setBusy}
               setError={setError}
               onAuthenticated={onEnterApp}
+              disabled={!agreed}
             />
             {error && <Text style={s.errText}>{error}</Text>}
-            <Text style={s.agree}>{l("続けることで、")}<Text style={s.agreeLink}>{l("利用規約")}</Text>{l("および")}<Text style={s.agreeLink}>{l("プライバシーポリシー")}</Text>{l("に同意したものとみなされます。")}</Text>
+            {!agreed && (
+              <Text style={s.agree}>{l("新規作成・Google・Apple で続けるには、同意のチェックが必要です。")}</Text>
+            )}
             <Pressable onPress={onToLogin} hitSlop={8} style={{ marginTop: 8, alignSelf: 'center' }}>
               <Text style={s.toLoginLink}>{l("アカウントをお持ちの方はログイン")}</Text>
             </Pressable>
@@ -580,6 +653,9 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
           </View>
         </View>
       </ScrollView>
+
+      {/* 規約の全文（同意チェックのリンクから） */}
+      <LegalDocModal kind={doc} onClose={() => setDoc(null)} />
 
       {/* ドット */}
       <View style={s.dots} pointerEvents="none">
@@ -864,47 +940,6 @@ const ResetModal: React.FC<{ visible: boolean; initialMail: string; onClose: () 
   );
 };
 
-// ══════════════ 重要事項（同意型）══════════════
-const ConsentScreen: React.FC<{ onAgree: () => void }> = ({ onAgree }) => {
-  const l = useLaunchCopy();
-  const [declined, setDeclined] = useState(false);
-  return (
-    <View style={s.consentWrap}>
-      <View style={{ marginBottom: 34, opacity: 0.5 }}>
-        <Wordmark width={104} color={C.text} />
-      </View>
-      <Text style={s.consentH2}>{l("利用規約とプライバシーポリシーを")}{'\n'}{l("改定しました。")}</Text>
-      {/* messages.consent.sub: "{date} 施行/改定の要点は次のとおりです。"（確定文言・半角スラッシュ） */}
-      <Text style={s.consentSub}>{l("2026年8月1日 施行/改定の要点は次のとおりです。")}</Text>
-
-      <ScrollView style={s.consentBody} showsVerticalScrollIndicator={false}>
-        <Text style={s.consentH3}>{l("改定の要点")}</Text>
-        <Text style={s.consentP}>{l("再生に関する記録（どの作品を、いつ、どれだけ再生したか）を取得することを明記しました。取得した記録は、次回以降にお見せする作品の選定と、サービスの品質改善にのみ使用します。")}</Text>
-        <Text style={s.consentP}>{l("表示名および登録時にお選びいただいた情景を、アカウントに紐づけて保存することを明記しました。")}</Text>
-        <Text style={s.consentH3}>{l("使用しないこと")}</Text>
-        <Text style={s.consentP}>{l("取得した記録を、広告の配信および第三者への提供には使用しません。")}</Text>
-        <Text style={s.consentH3}>{l("全文")}</Text>
-        <Text style={s.consentP}>
-          <Text style={s.consentLink}>{l("利用規約（全文）")}</Text>　／　<Text style={s.consentLink}>{l("プライバシーポリシー（全文）")}</Text>
-        </Text>
-      </ScrollView>
-
-      <View style={s.consentAct}>
-        <Pressable style={({ pressed }) => [s.btn, s.btnPri, pressed && s.btnPressed]} onPress={onAgree}>
-          <Text style={s.btnLabel}>{l("同意して続ける")}</Text>
-        </Pressable>
-        <Pressable style={({ pressed }) => [s.btn, s.btnGhost, pressed && s.btnPressed]} onPress={() => setDeclined(true)}>
-          <Text style={s.btnGhostLabel}>{l("同意しない")}</Text>
-        </Pressable>
-        <Text style={s.consentNote}>{l("同意いただけない場合、アプリをご利用いただけません。")}{'\n'}{l("購入済みの作品は、再同意後に復元できます。")}</Text>
-        {declined && (
-          <Text style={s.declined}>{l("同意されるまで、この先へは進めません。")}{'\n'}{l("ご質問は サポート までお寄せください。")}</Text>
-        )}
-      </View>
-    </View>
-  );
-};
-
 // ══════════════ スタイル ══════════════
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
@@ -925,6 +960,8 @@ const s = StyleSheet.create({
   btnPressed: { opacity: 0.82 },
   btnPri: { borderColor: C.cyan, backgroundColor: 'rgba(96,206,224,0.16)' },
   btnGhost: { borderColor: 'rgba(150,165,210,0.20)', backgroundColor: 'transparent' },
+  // 規約に未同意で押せないとき
+  btnDisabled: { opacity: 0.38 },
   btnLabel: { color: C.text, fontSize: 13, letterSpacing: 1.3, fontFamily: MINCHO },
   btnGhostLabel: { color: C.sub, fontSize: 13, letterSpacing: 1.3, fontFamily: MINCHO },
 
@@ -939,7 +976,20 @@ const s = StyleSheet.create({
   entry: { marginBottom: 96, gap: 11 },
   entryLead: { fontSize: 12.5, color: C.sub, letterSpacing: 1, lineHeight: 24, marginBottom: 14, textAlign: 'center' },
   agree: { fontSize: 10.5, color: C.dim, lineHeight: 20, letterSpacing: 0.3, textAlign: 'center', marginTop: 6 },
-  agreeLink: { color: C.sub, textDecorationLine: 'underline' },
+  agreeLink: { color: C.cyan, textDecorationLine: 'underline' },
+  // 規約同意のチェックボックス
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center', marginBottom: 6, paddingVertical: 4 },
+  checkBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(96,206,224,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxOn: { backgroundColor: C.cyan, borderColor: C.cyan },
+  checkText: { flexShrink: 1, fontSize: 12, lineHeight: 20, color: C.text, letterSpacing: 0.4 },
   toLoginLink: { color: C.cyan, fontSize: 12, letterSpacing: 1, fontFamily: MINCHO },
   errText: { color: C.fuji, fontSize: 11.5, textAlign: 'center', lineHeight: 18 },
   dots: { position: 'absolute', left: 0, right: 0, bottom: 38, flexDirection: 'row', justifyContent: 'center', gap: 9 },
@@ -1013,24 +1063,6 @@ const s = StyleSheet.create({
   resetSub: { fontSize: 11.5, color: C.sub, letterSpacing: 0.7, lineHeight: 23, marginBottom: 22 },
   resetDone: { fontSize: 12.5, color: C.cyan, letterSpacing: 0.7, lineHeight: 23, marginBottom: 20 },
 
-  // consent
-  consentWrap: { flex: 1, paddingTop: 64, paddingHorizontal: 26, paddingBottom: 24 },
-  consentH2: { fontSize: 17, letterSpacing: 1.5, lineHeight: 29, color: C.text, marginBottom: 8, fontFamily: MINCHO },
-  consentSub: { fontSize: 11.5, color: C.sub, letterSpacing: 0.8, lineHeight: 22, marginBottom: 20 },
-  consentBody: {
-    flex: 1,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(96,206,224,0.14)',
-    paddingVertical: 18,
-    paddingHorizontal: 2,
-  },
-  consentH3: { fontSize: 10, letterSpacing: 2.8, color: C.sub, marginTop: 16, marginBottom: 7 },
-  consentP: { fontSize: 12, lineHeight: 25, color: '#C7CBE6', letterSpacing: 0.6, marginBottom: 12 },
-  consentLink: { color: C.cyan, textDecorationLine: 'underline' },
-  consentAct: { paddingTop: 20, gap: 13 },
-  consentNote: { fontSize: 10.5, color: C.dim, lineHeight: 19, letterSpacing: 0.4, textAlign: 'center' },
-  declined: { fontSize: 11.5, lineHeight: 23, color: C.sub, letterSpacing: 0.5, textAlign: 'center', paddingTop: 14 },
 });
 
 export default LaunchFlow;
