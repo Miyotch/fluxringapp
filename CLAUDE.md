@@ -121,6 +121,11 @@
 
 **読み物4点（CREDITS / 利用規約 / プライバシーポリシー / 特商法）の文面は Firestore の `legal_docs/{credits|terms|privacy|tokushoho}` に置く**（2026-11-17）。`{ ja: 中身, en?: 中身, published, version, effectiveAt, updatedAt }`。中身の形と読み込みは `lib/legalDocs.ts`（`useLegalDoc`）。書き換えは管理画面から（アプリに編集機能は無い）。読めない・形が崩れている・`published: false` のときはアプリ同梱の `constants/legalDocs.json` を出す。初期投入は `node scripts/seed-legal-docs.mjs <サービスアカウント.json> --write`（既にあるドキュメントは `--force` を付けない限り上書きしない）。
 
+**利用規約・プライバシーポリシーの同意**（2026-11-30。`lib/termsConsent.ts`）。必要な版は `legal_docs/{terms|privacy}.version`、本人の同意は `users/{uid}.termsConsent = { terms, privacy, agreedAt, source }`（履歴は `users/{uid}/consents/{自動ID}` に積む）。端末（AsyncStorage）には持たない。
+- 新規: P0 4枚目の「利用規約とプライバシーポリシーに同意します」チェックボックス。チェックするまで 新規作成 / Google / Apple は押せない。認証できたら `source: 'signup'` で記録
+- 既存: アプリ本体に入っているあいだ、同意した版が `version` より古い（または記録が無い）と `components/TermsConsentDialog.tsx` を重ねる。閉じられない（同意して続ける／同意しない→サインアウト）。改定の要点は `legal_docs/{id}.changes = { ja: string[], en?: string[] }`、施行日は `effectiveAt`
+- 再同意を求めたいときだけ管理画面で `version` を上げる（誤字修正などでは上げない）。同梱の文面の版は `BUNDLED_CONSENT_VERSIONS`（= 1）
+
 共有部品: `components/Footer.tsx`（5タブ）、スタブデータ: `constants/stubData.ts`、トークン: `constants/design-tokens.ts`。
 
 ---
