@@ -411,12 +411,12 @@ export function renderAluminumInkPixels(
 
     // FluxRing（見出しラベル役・彫り込み）。正式な製品名は FluxRing（1語・F と R が大文字）。全大文字の字間を広げた組みから、字間を詰めた表記へ（2026-10-15）
     carve(c, 'FluxRing', cx, 180, 62, '600', 6, 'c');
-    // No.（彫り込み・字間6px）※通し番号
-    carve(c, data.no ?? data.serial ?? 'No. 001', cx, 266, 38, '500', 6, 'c');
-
+    // 並びは FluxRing → タイトル → No.（2026-11-30 代表指示。以前は No. が先）。
     // タイトル 52px / weight600 / 字間6px（文字が詰まって見えるとの指摘のため
     // 2px→6pxへ拡大）
-    printAlum(c, data.title, cx, 368, 52, '600', alum(1), 6, 'c');
+    printAlum(c, data.title, cx, 278, 52, '600', alum(1), 6, 'c');
+    // No.（彫り込み・字間6px）※通し番号
+    carve(c, data.no ?? data.serial ?? 'No. 001', cx, 366, 38, '500', 6, 'c');
 
     // ── 中段（Story → case → 調律 → series）は1本の段組みとして組む ──
     // 以前は Story〜調律を上から積み、series と作家名を下端からの固定座標で
