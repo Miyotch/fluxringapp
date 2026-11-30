@@ -168,6 +168,8 @@ const PREVIEW_FADE_STEP_MS = 40;
 const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
+/** 静止中に出している両隣の札が、中央の裏返しに合わせて消えきるまでの傾き(度) */
+const REST_PEEK_FADE_DEG = 34;
 /**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
@@ -1442,6 +1444,12 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
+  // 横長の画面（タブレットの横向きなど）では、両隣の札が丸ごと画面に収まる。
+  // 静止中に外したままだと、触って少し動いた間だけ 3 枚になり、止まると 1 枚に
+  // 戻って見える（2026-11-30 代表指摘）。収まる幅のときは静止中も両隣を出す。
+  // 縦持ちのスマホは隣が画面の外なので、これまでどおり外す（落影が縁に出ない）。
+  // 16 は札の落影ぶんの余白。
+  const restPeek = count > 1 && carGeo.step + cardW / 2 + 16 <= screenW / 2;
   const useRingSlotStyle = (i: number) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useAnimatedStyle(() => {
@@ -1450,7 +1458,16 @@ export const DiscoverScreen: React.FC<Props> = ({
       const t = i + RING * Math.round((c - i) / RING);
       const rel = t - c;
       let op = ringReady.value;
-      if (Math.abs(rel) > 0.5 && carBusy.value < 0.5) op = 0;
+      if (Math.abs(rel) > 0.5 && carBusy.value < 0.5) {
+        if (restPeek && Math.abs(rel) < 1.5) {
+          // 裏返している間は背景が幕で沈むので、両隣も一緒に引かせる
+          // （傾き始めから REST_PEEK_FADE_DEG までで消える）
+          const tilt = Math.abs(cardRotation.value);
+          op *= Math.max(0, 1 - Math.max(0, tilt - FAV_HIDE_DEG) / REST_PEEK_FADE_DEG);
+        } else {
+          op = 0;
+        }
+      }
       if (t === pos && glOn.value > 0.5) op = 0;
       // 最後の砦: カードが傾き始めたら（＝裏返している）、3D カードが中央に
       // いるかぎり中央の札は外す。受け渡しが済んでいなくても、平らな表の絵が
@@ -1462,7 +1479,7 @@ export const DiscoverScreen: React.FC<Props> = ({
       )
         op = 0;
       return { opacity: op, transform: [{ translateX: rel * st }] };
-    }, [pos, carGeo.step, posAtMount]);
+    }, [pos, carGeo.step, posAtMount, restPeek]);
   const ring0 = useRingSlotStyle(0);
   const ring1 = useRingSlotStyle(1);
   const ring2 = useRingSlotStyle(2);
