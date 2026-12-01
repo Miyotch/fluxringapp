@@ -170,6 +170,8 @@ const PREVIEW_FADE_IN_MS = 80;
 const FAV_HIDE_DEG = 6;
 /** 静止中に出している両隣の札が、中央の裏返しに合わせて消えきるまでの傾き(度) */
 const REST_PEEK_FADE_DEG = 34;
+/** タブレットとみなす画面の短辺(pt)。iPad mini の縦 744pt も含み、大きいスマホ（〜440pt）は含まない */
+const TABLET_MIN_SIDE = 600;
 /**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
@@ -1449,7 +1451,12 @@ export const DiscoverScreen: React.FC<Props> = ({
   // 戻って見える（2026-11-30 代表指摘）。収まる幅のときは静止中も両隣を出す。
   // 縦持ちのスマホは隣が画面の外なので、これまでどおり外す（落影が縁に出ない）。
   // 16 は札の落影ぶんの余白。
-  const restPeek = count > 1 && carGeo.step + cardW / 2 + 16 <= screenW / 2;
+  // タブレット（短辺 600pt 以上）は縦向きでも隣が半分ほど見えるので、端が切れても
+  // 静止中に両隣を出す（2026-12-01 代表指示「端が切れてもよい」）。アプリは縦固定の
+  // ため、縦向きの iPad では上の「丸ごと収まる」条件が成り立たない。
+  const isTablet = Math.min(screenW, screenH) >= TABLET_MIN_SIDE;
+  const restPeek =
+    count > 1 && (isTablet || carGeo.step + cardW / 2 + 16 <= screenW / 2);
   const useRingSlotStyle = (i: number) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useAnimatedStyle(() => {
