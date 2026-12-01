@@ -168,10 +168,12 @@ const PREVIEW_FADE_STEP_MS = 40;
 const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
-/** 静止中に出している両隣の札が、中央の裏返しに合わせて消えきるまでの傾き(度) */
-const REST_PEEK_FADE_DEG = 34;
-/** タブレットとみなす画面の短辺(pt)。iPad mini の縦 744pt も含み、大きいスマホ（〜440pt）は含まない */
-const TABLET_MIN_SIDE = 600;
+/**
+ * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
+ * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ */
+const SIDE_FADE_IN_MS = 160;
+const SIDE_FADE_OUT_MS = 240;
 /**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
@@ -1446,17 +1448,21 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
-  // 横長の画面（タブレットの横向きなど）では、両隣の札が丸ごと画面に収まる。
-  // 静止中に外したままだと、触って少し動いた間だけ 3 枚になり、止まると 1 枚に
-  // 戻って見える（2026-11-30 代表指摘）。収まる幅のときは静止中も両隣を出す。
-  // 縦持ちのスマホは隣が画面の外なので、これまでどおり外す（落影が縁に出ない）。
-  // 16 は札の落影ぶんの余白。
-  // タブレット（短辺 600pt 以上）は縦向きでも隣が半分ほど見えるので、端が切れても
-  // 静止中に両隣を出す（2026-12-01 代表指示「端が切れてもよい」）。アプリは縦固定の
-  // ため、縦向きの iPad では上の「丸ごと収まる」条件が成り立たない。
-  const isTablet = Math.min(screenW, screenH) >= TABLET_MIN_SIDE;
-  const restPeek =
-    count > 1 && (isTablet || carGeo.step + cardW / 2 + 16 <= screenW / 2);
+  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
+  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
+  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
+  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  const sideOp = useSharedValue(0);
+  useAnimatedReaction(
+    () => carBusy.value > 0.5,
+    (busy, prev) => {
+      if (busy === prev) return;
+      sideOp.value = withTiming(busy ? 1 : 0, {
+        duration: busy ? SIDE_FADE_IN_MS : SIDE_FADE_OUT_MS,
+        easing: Easing.out(Easing.quad),
+      });
+    },
+  );
   const useRingSlotStyle = (i: number) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useAnimatedStyle(() => {
@@ -1465,16 +1471,8 @@ export const DiscoverScreen: React.FC<Props> = ({
       const t = i + RING * Math.round((c - i) / RING);
       const rel = t - c;
       let op = ringReady.value;
-      if (Math.abs(rel) > 0.5 && carBusy.value < 0.5) {
-        if (restPeek && Math.abs(rel) < 1.5) {
-          // 裏返している間は背景が幕で沈むので、両隣も一緒に引かせる
-          // （傾き始めから REST_PEEK_FADE_DEG までで消える）
-          const tilt = Math.abs(cardRotation.value);
-          op *= Math.max(0, 1 - Math.max(0, tilt - FAV_HIDE_DEG) / REST_PEEK_FADE_DEG);
-        } else {
-          op = 0;
-        }
-      }
+      // 中央以外の札は、両隣の濃さ（sideOp）に従ってフェードで出し入れする
+      if (Math.abs(rel) > 0.5) op *= sideOp.value;
       if (t === pos && glOn.value > 0.5) op = 0;
       // 最後の砦: カードが傾き始めたら（＝裏返している）、3D カードが中央に
       // いるかぎり中央の札は外す。受け渡しが済んでいなくても、平らな表の絵が
@@ -1486,7 +1484,7 @@ export const DiscoverScreen: React.FC<Props> = ({
       )
         op = 0;
       return { opacity: op, transform: [{ translateX: rel * st }] };
-    }, [pos, carGeo.step, posAtMount, restPeek]);
+    }, [pos, carGeo.step, posAtMount]);
   const ring0 = useRingSlotStyle(0);
   const ring1 = useRingSlotStyle(1);
   const ring2 = useRingSlotStyle(2);
