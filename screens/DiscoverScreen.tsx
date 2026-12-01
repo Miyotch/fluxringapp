@@ -169,6 +169,12 @@ const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
 /**
+ * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
+ * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ */
+const SIDE_FADE_IN_MS = 160;
+const SIDE_FADE_OUT_MS = 240;
+/**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
  * 一度だけ「横にずれて戻る」と「少し傾いて戻る」を見せる。保存済みなら出さない。
@@ -1442,6 +1448,21 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
+  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
+  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
+  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
+  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  const sideOp = useSharedValue(0);
+  useAnimatedReaction(
+    () => carBusy.value > 0.5,
+    (busy, prev) => {
+      if (busy === prev) return;
+      sideOp.value = withTiming(busy ? 1 : 0, {
+        duration: busy ? SIDE_FADE_IN_MS : SIDE_FADE_OUT_MS,
+        easing: Easing.out(Easing.quad),
+      });
+    },
+  );
   const useRingSlotStyle = (i: number) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useAnimatedStyle(() => {
@@ -1450,7 +1471,8 @@ export const DiscoverScreen: React.FC<Props> = ({
       const t = i + RING * Math.round((c - i) / RING);
       const rel = t - c;
       let op = ringReady.value;
-      if (Math.abs(rel) > 0.5 && carBusy.value < 0.5) op = 0;
+      // 中央以外の札は、両隣の濃さ（sideOp）に従ってフェードで出し入れする
+      if (Math.abs(rel) > 0.5) op *= sideOp.value;
       if (t === pos && glOn.value > 0.5) op = 0;
       // 最後の砦: カードが傾き始めたら（＝裏返している）、3D カードが中央に
       // いるかぎり中央の札は外す。受け渡しが済んでいなくても、平らな表の絵が
@@ -1732,7 +1754,8 @@ export const DiscoverScreen: React.FC<Props> = ({
             {active && (
               <CardGL
                 homeFinish
-                backScale={1.08}
+                // 裏面の倍率は渡さない（CardGL の computeBackScale＝上限 1.28 に任せる）。
+                // 再生画面・コレクションは「ホームの 1.28 倍」で裏面の実寸を揃えている
                 mode="flip"
                 backStyle="aluminum"
                 frontUri={active.artworkUrl}
@@ -2081,9 +2104,7 @@ export const DiscoverScreen: React.FC<Props> = ({
               align="center"
               maxFontSizeMultiplier={1.4}
             />
-            {!!shown?.artistName && (
-              <Text style={styles.artistName} numberOfLines={1} maxFontSizeMultiplier={1.4}>{shown.artistName}</Text>
-            )}
+            {/* 曲名の下の作家名は 2026-11-30 代表指示で外した（作家名はカード裏面にある） */}
           </RNAnimated.View>
         </RNAnimated.View>
 
@@ -2212,7 +2233,6 @@ const styles = StyleSheet.create({
   // 曲名と作家名は中央揃え（2026-10-18 岡さん指定。ほかの UI がすべて中央揃えのため）。
   // 左右の余白を同じにして画面の中心に置く。縦位置は JSX 側でカードの上端から決める。
   texts: { position: 'absolute', left: TITLE_SIDE_INSET, right: TITLE_SIDE_INSET, alignItems: 'center' },
-  artistName: { marginTop: 3, color: C.sub, fontSize: 11, lineHeight: 16, letterSpacing: 0.9, fontFamily: JP_SERIF_FONT, textAlign: 'center' },
   // .title: 18px / 字間.05em / text-shadow 0 1px 10px rgba(0,0,0,.5)
   title: {
     fontSize: 20,

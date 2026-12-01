@@ -409,14 +409,14 @@ export function renderAluminumInkPixels(
 
     const cx = W / 2;
 
-    // FluxRing（見出しラベル役・彫り込み）。正式な製品名は FluxRing（1語・F と R が大文字）。全大文字の字間を広げた組みから、字間を詰めた表記へ（2026-10-15）
-    carve(c, 'FluxRing', cx, 180, 62, '600', 6, 'c');
-    // No.（彫り込み・字間6px）※通し番号
-    carve(c, data.no ?? data.serial ?? 'No. 001', cx, 266, 38, '500', 6, 'c');
-
+    // 上端は タイトル → No. の 2 行だけ（2026-11-30 代表指示）。以前は先頭に
+    // 見出しの「FluxRing」（y=180・62px の彫り込み）があり、No. が曲名より上だった。
+    // FluxRing を外したぶん、2 行と中段の開始位置（STACK_TOP）を同じだけ上げる。
     // タイトル 52px / weight600 / 字間6px（文字が詰まって見えるとの指摘のため
     // 2px→6pxへ拡大）
-    printAlum(c, data.title, cx, 368, 52, '600', alum(1), 6, 'c');
+    printAlum(c, data.title, cx, 196, 52, '600', alum(1), 6, 'c');
+    // No.（彫り込み・字間6px）※通し番号
+    carve(c, data.no ?? data.serial ?? 'No. 001', cx, 284, 38, '500', 6, 'c');
 
     // ── 中段（Story → case → 調律 → series）は1本の段組みとして組む ──
     // 以前は Story〜調律を上から積み、series と作家名を下端からの固定座標で
@@ -426,7 +426,7 @@ export function renderAluminumInkPixels(
     //   1) 段の間隔を MIN まで詰める → 2) それでも溢れたら Story の行を減らす
     // の順で調整してから、ブロック全体を縦中央に置く。作家名は従来どおり固定。
     const nameY = H - ARTIST_NAME_Y_OFFSET;
-    const STACK_TOP = 470;                // Story 1行目のベースラインの上限
+    const STACK_TOP = 388;                // Story 1行目のベースラインの上限（No. の 104px 下）
     const STACK_BOTTOM = nameY - 110;     // 最後の行のベースラインの下限（作家名との余白）
     const SECTION_GAP = 128;              // 前の段の最終行 → 次の見出し
     const SECTION_GAP_MIN = 84;
