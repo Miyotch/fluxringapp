@@ -23,6 +23,7 @@ import {
   TabSettingsIcon,
   LockIcon,
 } from './icons';
+import { TabTopIndicator } from './TabGlow';
 
 export type TabKey = 'home' | 'collection' | 'vip' | 'media' | 'settings';
 
@@ -91,11 +92,21 @@ export const Footer: React.FC<FooterProps> = ({
   const padBottom = useBottomInset(Platform.OS === 'ios' ? 20 : 12);
   return (
     <View style={[styles.bar, transparent && styles.barTransparent, { paddingBottom: padBottom }]}>
+      {/* タブ上端のシアンのインジケータ（v99 .tb.on::before 相当）。タブと同じ
+          4 分割のオーバーレイ行に重ね、タブの内容量に関係なく bar の最上端に揃える。
+          2026-11-30 代表指示で、紫の控えめな強調からシアンの強調へ戻した。 */}
+      <View style={styles.indicatorRow} pointerEvents="none">
+        {TABS.map((tab) => (
+          <View key={tab.key} style={styles.indicatorSlot}>
+            <TabTopIndicator active={tab.key === active} />
+          </View>
+        ))}
+      </View>
       {TABS.map((tab) => {
         const isActive = tab.key === active;
         const isVip = tab.key === 'vip';
-        // A restrained lavender selection; the artwork remains the brightest element.
-        const tint = isActive || isVip ? '#B8B1CE' : '#85849B';
+        // .tb: OFF #9498BE / ON・VIP #60CEE0（星雲の縁取りと同じシアン）。
+        const tint = isActive || isVip ? COLOR.auraCyan : COLOR.textSecondary;
 
         // アイコンの発光（.tb.on svg drop-shadow 相当）。RN の View shadow は
         // アルファ形状に沿う影を落とすため、SVG の細線にも馴染む。
@@ -103,9 +114,9 @@ export const Footer: React.FC<FooterProps> = ({
         const iconGlowStyle =
           isActive && !isVip && Platform.OS === 'ios'
             ? {
-                shadowColor: tint,
-                shadowOpacity: 0.18,
-                shadowRadius: 3,
+                shadowColor: COLOR.auraCyan,
+                shadowOpacity: 0.45,
+                shadowRadius: 6,
                 shadowOffset: { width: 0, height: 0 },
               }
             : null;
@@ -123,7 +134,6 @@ export const Footer: React.FC<FooterProps> = ({
             <Animated.View
               style={[
                 styles.glyphWrap,
-                isActive && styles.glyphActive,
                 iconGlowStyle,
                 tab.key === 'collection' && { transform: [{ scale: pulse }] },
               ]}
@@ -173,6 +183,19 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(154,149,175,0.16)',
   },
+  // bar の最上端（paddingTop の外側）に重ねる、タブと同じ分割のオーバーレイ行
+  indicatorRow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+  },
+  indicatorSlot: {
+    flex: 1,
+    alignItems: 'center',
+  },
   tab: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -188,7 +211,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  glyphActive: { backgroundColor: 'rgba(149,136,177,0.14)' },
   glyph: {
     fontSize: 18,
     lineHeight: 20,

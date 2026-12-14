@@ -211,6 +211,9 @@ const FLIP_VEL_DECAY = 0.92;  // 慣性減衰（参照 0.94 より早く止ま�
 const FLIP_PITCH_SENS = 0.0018;  // rad/px（ヨーの 0.006 に対し約 1/3）
 const FLIP_PITCH_VEL_MAX = 0.6;  // ピッチのフリック角速度上限（rad/s）
 const FLIP_PITCH_RECENTER = 3.5; // 正面への復帰レート（exp(-dt*3.5)・参照 2.0 より速い）
+// 縦ドラッグ → ピッチの符号。ヨー fy で裏面が手前（cos<0）なら -1、表面が手前なら +1。
+// どちらの面でも「上スワイプ→上端が奥 / 下スワイプ→上端が手前」に揃える
+const pitchSign = (fy: number): number => (Math.cos(fy) < 0 ? -1 : 1);
 // 閉じアニメの強制終了（参照 close(): now-closeT0>1500）
 const CLOSE_TIMEOUT_S = 1.5;
 // フリック速度のサンプル窓(ms)。参照 move(): while(tn-samples[0].t>120) shift()
@@ -1452,13 +1455,14 @@ export const CardGL: React.FC<CardGLProps> = ({
             const ax = Math.abs(ddx);
             const ay = Math.abs(ddy);
             const pitchW = ax + ay > 0 ? ay / (ax + ay) : 0;
-            // 符号は反転させる。回すのは常に裏面（ヨー≒180°）なので、
-            // 姿勢が Ry(π)·Rx(θ) となり X 回転の見え方が鏡像になる。素直に
-            // ddy を足すと「上へスワイプ＝上端が手前」と逆に倒れていた。
-            // 望みの対応は 上スワイプ→上端が奥 / 下スワイプ→上端が手前。
+            // 望みの対応は 上スワイプ→上端が奥 / 下スワイプ→上端が手前（裏面で確定済み）。
+            // 裏面が手前（ヨー≒180°）では姿勢が Ry(π)·Rx(θ) となり X 回転の見え方が
+            // 鏡像になるので符号を反転する。横に回して表面が手前に来ているとき
+            // （cos(ヨー)>0）は反転しない。以前は常に反転していたため、表面だけ
+            // 上下の傾きが逆になっていた（2026-11-30 代表指摘「裏が正しい」）。
             s.tfx = Math.max(
               -FLIP_PITCH_MAX,
-              Math.min(FLIP_PITCH_MAX, s.tfx - ddy * FLIP_PITCH_SENS * pitchW),
+              Math.min(FLIP_PITCH_MAX, s.tfx + pitchSign(s.fy) * ddy * FLIP_PITCH_SENS * pitchW),
             );
           } else {
             // spin モード: 指の移動ベクトルどおりに回す（横=Y軸 / 縦=X軸 / 斜め=合成軸）
@@ -1515,10 +1519,10 @@ export const CardGL: React.FC<CardGLProps> = ({
                 const avx = Math.abs(v.vx);
                 const avy = Math.abs(v.vy);
                 const pw = avx + avy > 0 ? avy / (avx + avy) : 0;
-                // ドラッグと同じく符号を反転（裏面での鏡像ぶん）
+                // ドラッグと同じ符号（裏面が手前なら反転・表面が手前ならそのまま）
                 s.fvx = Math.max(
                   -FLIP_PITCH_VEL_MAX,
-                  Math.min(FLIP_PITCH_VEL_MAX, -v.vy * FLIP_PITCH_SENS * pw),
+                  Math.min(FLIP_PITCH_VEL_MAX, pitchSign(s.fy) * v.vy * FLIP_PITCH_SENS * pw),
                 );
               } else {
                 // spin モード: px/s → 度/秒 で慣性回転

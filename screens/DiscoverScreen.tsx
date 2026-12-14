@@ -168,8 +168,12 @@ const PREVIEW_FADE_STEP_MS = 40;
 const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
-/** 静止中に出している両隣の札が、中央の裏返しに合わせて消えきるまでの傾き(度) */
-const REST_PEEK_FADE_DEG = 34;
+/**
+ * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
+ * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ */
+const SIDE_FADE_IN_MS = 160;
+const SIDE_FADE_OUT_MS = 240;
 /**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
@@ -1444,12 +1448,21 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
-  // 横長の画面（タブレットの横向きなど）では、両隣の札が丸ごと画面に収まる。
-  // 静止中に外したままだと、触って少し動いた間だけ 3 枚になり、止まると 1 枚に
-  // 戻って見える（2026-11-30 代表指摘）。収まる幅のときは静止中も両隣を出す。
-  // 縦持ちのスマホは隣が画面の外なので、これまでどおり外す（落影が縁に出ない）。
-  // 16 は札の落影ぶんの余白。
-  const restPeek = count > 1 && carGeo.step + cardW / 2 + 16 <= screenW / 2;
+  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
+  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
+  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
+  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  const sideOp = useSharedValue(0);
+  useAnimatedReaction(
+    () => carBusy.value > 0.5,
+    (busy, prev) => {
+      if (busy === prev) return;
+      sideOp.value = withTiming(busy ? 1 : 0, {
+        duration: busy ? SIDE_FADE_IN_MS : SIDE_FADE_OUT_MS,
+        easing: Easing.out(Easing.quad),
+      });
+    },
+  );
   const useRingSlotStyle = (i: number) =>
     // eslint-disable-next-line react-hooks/rules-of-hooks
     useAnimatedStyle(() => {
@@ -1458,16 +1471,8 @@ export const DiscoverScreen: React.FC<Props> = ({
       const t = i + RING * Math.round((c - i) / RING);
       const rel = t - c;
       let op = ringReady.value;
-      if (Math.abs(rel) > 0.5 && carBusy.value < 0.5) {
-        if (restPeek && Math.abs(rel) < 1.5) {
-          // 裏返している間は背景が幕で沈むので、両隣も一緒に引かせる
-          // （傾き始めから REST_PEEK_FADE_DEG までで消える）
-          const tilt = Math.abs(cardRotation.value);
-          op *= Math.max(0, 1 - Math.max(0, tilt - FAV_HIDE_DEG) / REST_PEEK_FADE_DEG);
-        } else {
-          op = 0;
-        }
-      }
+      // 中央以外の札は、両隣の濃さ（sideOp）に従ってフェードで出し入れする
+      if (Math.abs(rel) > 0.5) op *= sideOp.value;
       if (t === pos && glOn.value > 0.5) op = 0;
       // 最後の砦: カードが傾き始めたら（＝裏返している）、3D カードが中央に
       // いるかぎり中央の札は外す。受け渡しが済んでいなくても、平らな表の絵が
@@ -1479,7 +1484,7 @@ export const DiscoverScreen: React.FC<Props> = ({
       )
         op = 0;
       return { opacity: op, transform: [{ translateX: rel * st }] };
-    }, [pos, carGeo.step, posAtMount, restPeek]);
+    }, [pos, carGeo.step, posAtMount]);
   const ring0 = useRingSlotStyle(0);
   const ring1 = useRingSlotStyle(1);
   const ring2 = useRingSlotStyle(2);
@@ -1749,7 +1754,8 @@ export const DiscoverScreen: React.FC<Props> = ({
             {active && (
               <CardGL
                 homeFinish
-                backScale={1.08}
+                // 裏面の倍率は渡さない（CardGL の computeBackScale＝上限 1.28 に任せる）。
+                // 再生画面・コレクションは「ホームの 1.28 倍」で裏面の実寸を揃えている
                 mode="flip"
                 backStyle="aluminum"
                 frontUri={active.artworkUrl}
@@ -2098,9 +2104,7 @@ export const DiscoverScreen: React.FC<Props> = ({
               align="center"
               maxFontSizeMultiplier={1.4}
             />
-            {!!shown?.artistName && (
-              <Text style={styles.artistName} numberOfLines={1} maxFontSizeMultiplier={1.4}>{shown.artistName}</Text>
-            )}
+            {/* 曲名の下の作家名は 2026-11-30 代表指示で外した（作家名はカード裏面にある） */}
           </RNAnimated.View>
         </RNAnimated.View>
 
@@ -2229,7 +2233,6 @@ const styles = StyleSheet.create({
   // 曲名と作家名は中央揃え（2026-10-18 岡さん指定。ほかの UI がすべて中央揃えのため）。
   // 左右の余白を同じにして画面の中心に置く。縦位置は JSX 側でカードの上端から決める。
   texts: { position: 'absolute', left: TITLE_SIDE_INSET, right: TITLE_SIDE_INSET, alignItems: 'center' },
-  artistName: { marginTop: 3, color: C.sub, fontSize: 11, lineHeight: 16, letterSpacing: 0.9, fontFamily: JP_SERIF_FONT, textAlign: 'center' },
   // .title: 18px / 字間.05em / text-shadow 0 1px 10px rgba(0,0,0,.5)
   title: {
     fontSize: 20,
