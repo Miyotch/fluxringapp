@@ -28,8 +28,12 @@ import bundled from '../constants/legalDocs.json';
 
 // ── 中身の型 ──────────────────────────────────
 
-/** CREDITS: 役職ラベル＋名前。hero=true は上部の大きな枠（ファウンダー） */
-export type CreditEntry = { role: string; name: string; hero?: boolean };
+/**
+ * CREDITS: 役職ラベル＋名前。hero=true は上部の大きな枠（ファウンダー）。
+ * order（数字）があれば小さい順に並べる。無い項目は、ある項目の後ろに配列の順で並ぶ
+ * （Firebase コンソールでは配列の要素を入れ替えにくいので、番号で並びを決められるようにした）
+ */
+export type CreditEntry = { role: string; name: string; hero?: boolean; order?: number };
 export type CreditsContent = { entries: CreditEntry[] };
 
 /** 条文形式（利用規約・プライバシーポリシー）: 前文＋条ごとの見出し・本文 */
@@ -80,15 +84,30 @@ function each<T>(v: unknown, f: (x: unknown) => T | null): T[] | null {
   return out;
 }
 
+/** order の小さい順。order の無い項目は後ろへ、配列の順のまま（安定ソート） */
+export function sortCredits(entries: CreditEntry[]): CreditEntry[] {
+  const key = (e: CreditEntry) => e.order ?? Number.POSITIVE_INFINITY;
+  return entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => key(a.e) - key(b.e) || a.i - b.i)
+    .map((x) => x.e);
+}
+
 function parseCredits(v: unknown): CreditsContent | null {
   if (!isObj(v)) return null;
   const entries = each(v.entries, (e): CreditEntry | null =>
     isObj(e) && isStr(e.role) && isStr(e.name)
-      ? { role: e.role, name: e.name, ...(e.hero === true ? { hero: true } : {}) }
+      ? {
+          role: e.role,
+          name: e.name,
+          ...(e.hero === true ? { hero: true } : {}),
+          ...(typeof e.order === 'number' && Number.isFinite(e.order) ? { order: e.order } : {}),
+        }
       : null,
   );
-  // 先頭がファウンダー枠として描かれるので、1件以上ないと出せない
-  return entries && entries.length > 0 ? { entries } : null;
+  // ファウンダー枠に出す人が要るので、1件以上ないと出せない
+  if (!entries || entries.length === 0) return null;
+  return { entries: sortCredits(entries) };
 }
 
 function parseTextDoc(v: unknown): TextDoc | null {

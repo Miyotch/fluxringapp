@@ -119,7 +119,7 @@
 | `VipScreen.tsx` | P4 | ロック / 解放（カード表↔裏フリップ）/ コード入力 |
 | `ComponentGallery.tsx` | — | 旧 App.tsx の部品デモ（実機目視確認用） |
 
-**読み物4点（CREDITS / 利用規約 / プライバシーポリシー / 特商法）の文面は Firestore の `legal_docs/{credits|terms|privacy|tokushoho}` に置く**（2026-11-17）。`{ ja: 中身, en?: 中身, published, version, effectiveAt, updatedAt }`。中身の形と読み込みは `lib/legalDocs.ts`（`useLegalDoc`）。書き換えは管理画面から（アプリに編集機能は無い）。読めない・形が崩れている・`published: false` のときはアプリ同梱の `constants/legalDocs.json` を出す。初期投入は `node scripts/seed-legal-docs.mjs <サービスアカウント.json> --write`（既にあるドキュメントは `--force` を付けない限り上書きしない）。
+**読み物4点（CREDITS / 利用規約 / プライバシーポリシー / 特商法）の文面は Firestore の `legal_docs/{credits|terms|privacy|tokushoho}` に置く**（2026-11-17）。`{ ja: 中身, en?: 中身, published, version, effectiveAt, updatedAt }`。中身の形と読み込みは `lib/legalDocs.ts`（`useLegalDoc`）。書き換えは管理画面から（アプリに編集機能は無い）。CREDITS の各エントリは `{ role, name, hero?, order? }`。`order`（数字）があれば小さい順、無い項目はその後ろに配列の順で並ぶ。上部の大きな枠は `hero: true` の人（無ければ先頭）。同じ役職は1行にまとまる。読めない・形が崩れている・`published: false` のときはアプリ同梱の `constants/legalDocs.json` を出す。初期投入は `node scripts/seed-legal-docs.mjs <サービスアカウント.json> --write`（既にあるドキュメントは `--force` を付けない限り上書きしない）。
 
 **利用規約・プライバシーポリシーの同意**（2026-11-30。`lib/termsConsent.ts`）。必要な版は `legal_docs/{terms|privacy}.version`、本人の同意は `users/{uid}.termsConsent = { terms, privacy, agreedAt, source }`（履歴は `users/{uid}/consents/{自動ID}` に積む）。端末（AsyncStorage）には持たない。
 - 新規: P0 4枚目の「利用規約とプライバシーポリシーに同意します」チェックボックス。チェックするまで 新規作成 / Google / Apple は押せない。認証できたら `source: 'signup'` で記録

@@ -614,7 +614,10 @@ const CreditsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const contentW = screenW - SPACE.xl * 2; // paddingHorizontal 34相当 = SPACE.xl
 
   const { entries } = useLegalDoc('credits');
-  const [founder, ...crew] = entries;
+  // 上部の大きな枠は hero: true の人（無ければ並びの先頭）。残りは並び順のまま下のリストへ
+  const founderIndex = Math.max(0, entries.findIndex((e) => e.hero));
+  const founder = entries[founderIndex];
+  const crew = entries.filter((_, i) => i !== founderIndex);
   // 同じ役職は1つにまとめる（出てきた順）
   const crewGroups: { role: string; names: string[] }[] = [];
   for (const c of crew) {
