@@ -333,11 +333,19 @@ export const PlayerScreen: React.FC<Props> = ({
     revealGL();
   }, [active?.artworkUrl, revealGL]);
 
+  // 曲送りに合わせて札を続けて送っている途中か（下の followPlaying）。指で触ったら
+  // やめる（離したあとに再生中の札へ引き戻さない）
+  const followPendingRef = useRef(false);
+  const cancelFollow = useCallback(() => {
+    followPendingRef.current = false;
+  }, []);
   const onSettled = useCallback(
     (target: number) => {
       commit(target);
       revealGL();
       armRevealFallback();
+      // 曲送りに合わせて寄せている途中なら、残りを続けて送る（下の followPlaying）
+      if (followPendingRef.current) followPlayingRef.current();
     },
     [commit, revealGL, armRevealFallback],
   );
@@ -374,6 +382,7 @@ export const PlayerScreen: React.FC<Props> = ({
           'worklet';
           if (!claimed.value) return;
           dragging.value = 1;
+          runOnJS(cancelFollow)();
           const wasSettling = settleActive.value > 0.5;
           cancelAnimation(dragX);
           settleActive.value = 0;
@@ -423,8 +432,53 @@ export const PlayerScreen: React.FC<Props> = ({
       cardW,
       aimChrome,
       startSettle,
+      cancelFollow,
     ],
   );
+
+  // ── 再生中の曲に札を合わせる（2026-12-19 岡さん指摘） ──
+  // 再生パネルの「次の曲」「前の曲」や曲の終わりで再生が移っても、以前は札が
+  // 動かず、前の曲のカードが中央に残っていた。再生が移ったら、その曲の札まで
+  // 指で払ったときと同じばねで寄せる。並びにない曲（別のプレイリストを流している
+  // 等）のときと、裏返している・指で触っているときは動かさない。
+  // 寄せられるのは受け渡し済みの位置から ±2 枚までなので、それより遠い曲
+  // （シャッフルなど）は続けて送る（onSettled から続きを呼ぶ）。
+  const playingId = pb?.current?.id ?? null;
+  const playingIdRef = useRef(playingId);
+  playingIdRef.current = playingId;
+  const flippedRef = useRef(flipped);
+  flippedRef.current = flipped;
+  const followPlaying = useCallback(() => {
+    // 続けて送るときは、受け渡し（committedSV）がまだ前の位置かもしれないので 1 枚ずつ
+    const limit = followPendingRef.current ? 1 : 2;
+    followPendingRef.current = false;
+    const id = playingIdRef.current;
+    if (!id || count < 2 || flippedRef.current) return;
+    const idx = tracks.findIndex((x) => x.id === id);
+    if (idx < 0) return;
+    const from = aimRef.current;
+    let d = (((idx - from) % count) + count) % count;
+    if (d > count / 2) d -= count;
+    if (d === 0) return;
+    const stepN = Math.max(-limit, Math.min(limit, d));
+    if (stepN !== d) followPendingRef.current = true;
+    const target = -(from + stepN - posAtMountRef.current) * step;
+    aimChrome(target);
+    runOnUI((t: number) => {
+      'worklet';
+      if (dragging.value > 0.5) return;
+      cancelAnimation(dragX);
+      startSettle(t, 0);
+    })(target);
+  }, [count, tracks, step, aimChrome, dragging, dragX, startSettle]);
+  const followPlayingRef = useRef(followPlaying);
+  followPlayingRef.current = followPlaying;
+  const lastPlayingRef = useRef(playingId);
+  useEffect(() => {
+    if (playingId === lastPlayingRef.current) return;
+    lastPlayingRef.current = playingId;
+    followPlaying();
+  }, [playingId, followPlaying]);
 
   // ── 輪の札の位置と出し入れ（UI スレッドだけで決まる） ──
   const useRingSlotStyle = (i: number) =>
