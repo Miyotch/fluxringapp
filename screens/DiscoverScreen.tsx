@@ -169,11 +169,12 @@ const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
 /**
- * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
- * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ * 両隣の札をフェードで出し入れする時間(ms)。指が画面に触れたら出し、
+ * 指を離したら短めのフェードで消す（2026-12-21 岡さん方針。12-01 の
+ * 「札が中央に止まったら消す」から変更）。
  */
 const SIDE_FADE_IN_MS = 160;
-const SIDE_FADE_OUT_MS = 240;
+const SIDE_FADE_OUT_MS = 150;
 /**
  * 初回だけの操作の案内（2026-09-24 代表「やってみて考える」）。
  * 止まっているときは隣のカードが見えず、裏返せることを示すものも無いので、
@@ -1448,13 +1449,16 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
-  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
-  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
-  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
-  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  // 両隣の札の濃さ（0〜1）。指が画面に触れている間（scrolling）は全部出し、
+  // 指を離したらフェードで消す（2026-12-21 岡さん方針）。どの端末でも、
+  // 止まっているときは中央の 1 枚だけ。
+  // 以前（12-01）は carBusy（横にずれている／寄せている間）に合わせていたので、
+  // 指を置いただけでは出ず、離したあとも寄せ終わるまで残っていた。
   const sideOp = useSharedValue(0);
+  // 初回の案内（横にずれて戻る）の間も両隣を出す。指は触れていないので scrolling は立たない
+  const hintSide = useSharedValue(0);
   useAnimatedReaction(
-    () => carBusy.value > 0.5,
+    () => scrolling.value > 0.5 || hintSide.value > 0.5,
     (busy, prev) => {
       if (busy === prev) return;
       sideOp.value = withTiming(busy ? 1 : 0, {
@@ -1471,8 +1475,12 @@ export const DiscoverScreen: React.FC<Props> = ({
       const t = i + RING * Math.round((c - i) / RING);
       const rel = t - c;
       let op = ringReady.value;
-      // 中央以外の札は、両隣の濃さ（sideOp）に従ってフェードで出し入れする
-      if (Math.abs(rel) > 0.5) op *= sideOp.value;
+      // 中央以外の札は、両隣の濃さ（sideOp）に従ってフェードで出し入れする。
+      // ただし中央へ寄ってくる札は、近さ（中央で 1・隣の位置で 0）を下限にする。
+      // 指を離した直後の寄せの最中に、入ってくる札が消えかけてから中央で
+      // 急に現れる（出ていく札が急に消える）のを防ぐ
+      const near = Math.min(1, Math.max(0, 2 * (1 - Math.abs(rel))));
+      op *= Math.max(sideOp.value, near);
       if (t === pos && glOn.value > 0.5) op = 0;
       // 最後の砦: カードが傾き始めたら（＝裏返している）、3D カードが中央に
       // いるかぎり中央の札は外す。受け渡しが済んでいなくても、平らな表の絵が
@@ -1893,12 +1901,18 @@ export const DiscoverScreen: React.FC<Props> = ({
       if (Math.abs(cardRotation.value) > 1) return;
       const rest = committedSV.value;
       if (Math.abs(dragX.value - rest) > 0.5) return;
+      hintSide.value = 1;
       dragX.value = withSequence(
         withTiming(rest - dist, { duration: 460, easing: Easing.inOut(Easing.cubic) }),
-        withDelay(140, withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 })),
+        withDelay(
+          140,
+          withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 }, () => {
+            hintSide.value = 0;
+          }),
+        ),
       );
     })(cardW * HINT_NUDGE_R);
-  }, [settleActive, dragging, scrolling, cardRotation, committedSV, dragX, cardW]);
+  }, [settleActive, dragging, scrolling, cardRotation, committedSV, dragX, cardW, hintSide]);
   const hintStarted = useRef(false);
   const layoutReady = slideH > 0;
   useEffect(() => {
