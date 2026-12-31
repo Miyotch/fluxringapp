@@ -249,7 +249,6 @@ export const PurchaseModal: React.FC<Props> = ({
                 styles.confirmBtn,
                 busy && styles.confirmBtnBusy,
                 confirmAnim,
-                priceLoading && !busy && { opacity: 0.42 },
               ]}
             >
               <Pressable
@@ -263,7 +262,8 @@ export const PurchaseModal: React.FC<Props> = ({
                 onPressIn={() => { pressOpacity.value = 0.7; }}
                 onPressOut={() => { pressOpacity.value = 1; }}
               >
-                <View style={styles.confirmRow}>
+                {/* 価格の確認中は薄くする。外側の opacity は押下の減光が上書きするので、中身に付ける */}
+                <View style={[styles.confirmRow, priceLoading && !busy && { opacity: 0.42 }]}>
                   <Text style={[styles.confirmLabel, busy && { color: BUSY_LABEL }]}>
                     {confirmLabel}
                   </Text>
