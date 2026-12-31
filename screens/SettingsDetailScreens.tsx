@@ -37,6 +37,7 @@ import { useAuthUser } from '../lib/useAuthUser';
 import { submitInquiry, type InquiryType } from '../lib/submitInquiry';
 import { useQuestionListUrl } from '../lib/remoteConfig';
 import { useTopInset, useBottomInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import { useLegalDoc, type TokushoRow } from '../lib/legalDocs';
 
@@ -50,9 +51,11 @@ import { useLegalDoc, type TokushoRow } from '../lib/legalDocs';
  * 各画面でヘッダーを直書きしない。上端は SafeArea 実測 + 8px（従来の固定 52px は
  * ステータスバー44pt想定の値なので、44pt機では同じ見た目のまま Dynamic Island 機で
  * 自動的に下がる）。
+ * Android の「戻る」も、左上の「‹」と同じ動きにする。
  */
 export const SubHeader: React.FC<{ title: string; onBack: () => void }> = ({ title, onBack }) => {
   const top = useTopInset(8);
+  useHardwareBack(() => onBack());
   return (
     <View style={[s.header, { paddingTop: top }]}>
       <Pressable onPress={onBack} hitSlop={12} style={s.backBtn}>

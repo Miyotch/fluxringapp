@@ -25,6 +25,7 @@ import {
 import { ArtworkCard } from '../components/ArtworkCard';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { useTopInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { JP_SERIF_FONT } from '../constants/fonts';
 
 export type StoryData = {
@@ -47,6 +48,7 @@ type Props = {
 
 export const StoryScreen: React.FC<Props> = ({ data, onBack, onOpenArtist }) => {
   const backTop = useTopInset(8); // 従来 52px（=44+8）
+  useHardwareBack(() => onBack());
   // 調律素材は最大8個・1行最大4つ（2段固定）
   const materials = data.materials.slice(0, 8);
 

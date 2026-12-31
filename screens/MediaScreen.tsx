@@ -25,6 +25,7 @@ import {
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import { useTopInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { useT } from '../lib/i18n';
 import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import { InstagramIcon } from '../components/icons';
@@ -124,6 +125,11 @@ export const MediaScreen: React.FC<Props> = ({
   const [openId, setOpenId] = useState<string | null>(null);
   const opened = openId ? notices.find((n) => n.id === openId) ?? null : null;
   const hasUnread = notices.some((n) => n.unread);
+  // お知らせの本文を開いているときの「戻る」は一覧へ
+  useHardwareBack(() => {
+    if (!opened) return false;
+    setOpenId(null);
+  });
 
   return (
     <View style={styles.root}>

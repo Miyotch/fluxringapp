@@ -53,6 +53,7 @@ import { StarIcon } from '../components/icons';
 import type { CardOrigin, CardOriginItem } from '../components/CardAfterimage';
 import { useT } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { useAudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { previewUrl as r2PreviewUrl } from '../lib/r2';
@@ -605,6 +606,11 @@ export const CollectionScreen: React.FC<Props> = ({
     cardTY.value = 0;
     cardScale.value = CARD_FOCUS_SCALE;
   }, [CARD_FOCUS_SCALE, cardScale, cardTX, cardTY, stopPreview]);
+  // 作品詳細を開いているときの「戻る」は一覧へ
+  useHardwareBack(() => {
+    if (!detailId) return false;
+    closeDetail();
+  });
 
   // 購入成立でモーダルを閉じ、成立したときだけ onBuy を通知する。
   // コレクション側では演出を出さない（ホームの購入完了演出＝PurchaseParticles が正）。

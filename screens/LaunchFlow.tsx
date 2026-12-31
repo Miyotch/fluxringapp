@@ -71,6 +71,7 @@ import { signIn, signInWithGoogleToken } from '../lib/firebaseAuth';
 import { useLaunchCopy } from '../lib/launchCopy';
 import { useI18n } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { AuthScreen } from './AuthScreen';
 import { LegalDocModal, type LegalDocKind } from '../components/LegalDocModal';
 import { useRequiredConsent, recordConsent } from '../lib/termsConsent';
@@ -1067,4 +1068,4 @@ const s = StyleSheet.create({
 
 export default LaunchFlow;
 
-export function IntroPreview({ onClose }: { onClose: () => void }) { return <View style={s.root}><P0 preview onSignup={onClose} onEnterApp={onClose} onToLogin={onClose} /></View>; }
+export function IntroPreview({ onClose }: { onClose: () => void }) { useHardwareBack(() => onClose()); return <View style={s.root}><P0 preview onSignup={onClose} onEnterApp={onClose} onToLogin={onClose} /></View>; }

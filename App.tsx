@@ -41,6 +41,7 @@ import { ViewerTransition } from './components/ViewerTransition';
 import { AddToPlaylistSheet, type AddTarget } from './components/AddToPlaylistSheet';
 import type { CardOrigin } from './components/CardAfterimage';
 import { ToastHost, showToast } from './lib/toast';
+import { useHardwareBack } from './lib/useHardwareBack';
 import { shuffle } from './lib/shuffle';
 import { prefetchArtwork } from './constants/artwork';
 import { prefetchArt } from './lib/artPrefetch';
@@ -560,6 +561,13 @@ function AppInner() {
     if (next === 'home') setHomeFocusId(null);
     setTab(next);
   }, []);
+
+  // Android の「戻る」。開いている画面（設定の中・作品詳細など）は各画面が先に受ける。
+  // ここへ来るのはタブの一番上にいるときで、ホームへ戻す。ホームではアプリを閉じる
+  useHardwareBack(() => {
+    if (phase !== 'app' || tab === 'home') return false;
+    changeTab('home');
+  });
 
   // 起動時に一度だけ音声モードを設定（サイレント時再生・バックグラウンド再生）
   useEffect(() => { configureAudioMode(); }, []);
