@@ -38,8 +38,10 @@ const WISH_RANGE = 70;   // px。ウィッシュリスト作品詳細の★／�
 
 const pxLabel = (v: number) => `${v >= 0 ? '+' : ''}${Math.round(v)}px`;
 
-// ホーム（DiscoverScreen）の購入ボタンの高さ。位置の式もホームと同じ（カード下端 + 76pt）
-const BUY_H = 40;
+// ホーム（DiscoverScreen）の購入ボタンの大きさと、カード下端からの間隔（スマホの値）
+const BUY_W = 160;
+const BUY_H = 44;
+const BUY_GAP = 36;
 const PREVIEW_SCALE = 0.4;
 
 /**
@@ -47,7 +49,7 @@ const PREVIEW_SCALE = 0.4;
  * 実画面と同じ式で位置を出し、全体を PREVIEW_SCALE 倍して描く（GL は使わない軽い模型）。
  *   カード本体 … 画面中央 + homeCardOffsetY
  *   ★／試聴 … カードの右下の角（カードに付いて動く）
- *   購入する … カード下端 + 76pt + homeCardOffsetY + homeActsOffsetY
+ *   購入する … カード下端 + 36pt（カードに付いて動く。homeActsOffsetY は使わない）
  */
 const HomePreview: React.FC<{ cfg: LayoutAdjustConfig; screenW: number; screenH: number }> = ({
   cfg,
@@ -58,7 +60,7 @@ const HomePreview: React.FC<{ cfg: LayoutAdjustConfig; screenW: number; screenH:
   const cardW = homeCardWidth(screenH);
   const cardH = Math.round(cardW * CARD_ASPECT);
   const cardTop = screenH / 2 - cardH / 2 + cfg.homeCardOffsetY;
-  const buyCenter = screenH / 2 + cardH / 2 + 76 * (screenH / 844) + cfg.homeCardOffsetY + cfg.homeActsOffsetY;
+  const buyCenter = cardTop + cardH + BUY_GAP + BUY_H / 2;
   const bead = 30;
   return (
     <View style={[styles.previewFrame, { width: screenW * k, height: screenH * k }]} pointerEvents="none">
@@ -85,7 +87,7 @@ const HomePreview: React.FC<{ cfg: LayoutAdjustConfig; screenW: number; screenH:
       <View
         style={[
           styles.pvBuy,
-          { left: (screenW / 2 - 70) * k, top: (buyCenter - BUY_H / 2) * k, width: 140 * k, height: BUY_H * k },
+          { left: ((screenW - BUY_W) / 2) * k, top: (buyCenter - BUY_H / 2) * k, width: BUY_W * k, height: BUY_H * k },
         ]}
       >
         <Text style={styles.pvBuyText}>購入する</Text>
@@ -168,7 +170,7 @@ export const LayoutAdjustScreen: React.FC<Props> = ({ onBack }) => {
             formatValue={pxLabel}
           />
           <LayerSlider
-            label="下部ボタン行の縦位置（★／試聴／購入する・再生）"
+            label="下部ボタン行の縦位置（前の版のアプリだけに効きます）"
             value={draft.homeActsOffsetY}
             min={-ACTS_RANGE}
             max={ACTS_RANGE}

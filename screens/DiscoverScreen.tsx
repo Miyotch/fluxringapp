@@ -659,7 +659,7 @@ export const DiscoverScreen: React.FC<Props> = ({
   // 'video'（支給素材の背景）は、明るさと膜が素材に焼き込み済み。減光・粒状感・カードを
   // 開いたときの幕を重ねず、調律陣も出さない（素材の説明書の指定）
   const videoBackdrop = backdropMode === 'video';
-  // カード本体／下部ボタン行の縦位置の運営調整（設定→ボタン位置調整のスライダー）。
+  // カード本体の縦位置の運営調整（設定→ボタン位置調整のスライダー）。ボタンはカードに付いて動く。
   // 既定値(0)では今の位置のまま変わらない。
   const layoutAdjust = useLayoutAdjustConfig();
   // カードの上端（運営調整の上下オフセット込み）。曲名ブロックはここから上に置く
@@ -2146,9 +2146,9 @@ export const DiscoverScreen: React.FC<Props> = ({
             StyleSheet.absoluteFill,
             {
               opacity: intro.bottom,
-              // bottomRise は起動 intro 専用。homeActsOffsetY は運営調整用の
-              // 静的な追加オフセット（設定→ボタン位置調整のスライダー）。
-              transform: [{ translateY: bottomRise }, { translateY: layoutAdjust.homeActsOffsetY }],
+              // bottomRise は起動 intro 専用。ボタンはカード下端から36ptに固定するので、
+              // 前のボタンに合わせた homeActsOffsetY（ボタン位置調整）は足さない
+              transform: [{ translateY: bottomRise }],
             },
           ]}
           pointerEvents="box-none"
