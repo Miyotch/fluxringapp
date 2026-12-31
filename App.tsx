@@ -48,6 +48,7 @@ import { prefetchArt } from './lib/artPrefetch';
 import { ANIM, HOME_INTRO } from './constants/design-tokens';
 
 import { Footer, TabKey } from './components/Footer';
+import { PLAYLIST_BACKGROUND } from './components/PlaylistBackdrop';
 import { IntroPreview, LaunchFlow, LaunchScreen } from './screens/LaunchFlow';
 import { TermsConsentDialog } from './components/TermsConsentDialog';
 import { useTermsConsentGate } from './lib/termsConsent';
@@ -912,7 +913,7 @@ function AppInner() {
             ホームだけは下地を消して画面へかぶせる＝星空がフッターの裏まで続く。
             かぶせるぶん DiscoverScreen の描画領域が画面いっぱいになるので、
             高さを測って bottomInset として渡し、カードの位置は元のままに保つ。 */}
-        <Animated.View style={[{ opacity: footerFade }, homeFooterFloats && styles.footerFloat]}>
+        <Animated.View style={[{ opacity: footerFade }, homeFooterFloats && styles.footerFloat, tab === 'collection' && styles.footerOnPlaylist]}>
           {/* 再生バナー（0.2.0 第 2 段階）。何か流しているあいだ、どのタブでも
               フッターのすぐ上に出る。高さは HOME の購入ボタンを逃がす量に使う */}
           <NowPlayingBar
@@ -1001,6 +1002,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   /** ホームの透明フッター。本体の上へ重ねる（列から外す） */
   footerFloat: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // プレイリストの背景は再生バーの裏まで届かないので、バーの周りにも同じ地色を敷く
+  footerOnPlaylist: { backgroundColor: PLAYLIST_BACKGROUND },
   // 起動判定中の一瞬だけ出る空の画面。app.json の splash/backgroundColor と
   // 同じ #0E0C20 にして、ネイティブ起動画面 → この画面 → LaunchFlow の間で
   // 背景色が一瞬だけ #171430 に化けるフラッシュを防ぐ（launch_onboarding_spec 準拠）。

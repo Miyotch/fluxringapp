@@ -158,8 +158,9 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 28 : 12,
     paddingHorizontal: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLOR.border,
-    backgroundColor: 'rgba(11,10,23,0.96)',
+    // HOME の透けるフッター（barTransparent を藍色の背景に重ねた見え方）と同じ色・線にそろえる
+    borderTopColor: 'rgba(154,149,175,0.16)',
+    backgroundColor: '#080C20',
   },
   // HOMEの星空を残しながら、ナビゲーションの輪郭を薄く整える
   barTransparent: {

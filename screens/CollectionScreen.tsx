@@ -241,7 +241,7 @@ const SERIES_SORT_KEY = 'fr.collection.seriesSort.v1';
 // 曲を選ぶ画面には深い紺色と控えめな静止した星だけを使う。
 
 // 上端フェード（原本の mask-image:linear-gradient(transparent 0, #000 22px) 相当）
-// 色はこの高さの背景（CreditsBackdrop の中心 #15132e）に合わせる。以前の #0a0a1c は
+// 色は背景（PLAYLIST_BACKGROUND）に合わせる。以前の #0a0a1c は
 // 背景より暗く、止まっているとタブの下に暗い帯が見えた（2026-09-25）
 const TopFade: React.FC<{ w: number }> = ({ w }) => (
   <Svg style={styles.topFade} width={w} height={FADE_H} pointerEvents="none">
@@ -1693,7 +1693,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 10,
     marginBottom: 6,
-    backgroundColor: 'rgba(8,15,31,0.96)',
+    backgroundColor: 'rgba(10,17,52,0.96)', // PLAYLIST_BACKGROUND（#0A1134）と同じ色
   },
   secHeadName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   secChevron: { color: C.sub, fontSize: 11 },

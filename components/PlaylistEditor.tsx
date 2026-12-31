@@ -54,7 +54,7 @@ import { JP_SERIF_FONT, NUM_FONT } from '../constants/fonts';
 import { usePlaybackOptional } from '../lib/playback';
 import { formatDuration, sumDurations, useDurations } from '../lib/durations';
 import Svg, { Defs, LinearGradient as SvgLinear, Rect, Stop } from 'react-native-svg';
-import { CreditsBackdrop } from './CreditsBackdrop';
+import { CR, CreditsBackdrop } from './CreditsBackdrop';
 import { PauseMark, PlayMark } from './icons';
 
 /** 1 行の高さ（サムネ 66 ＋ 上下 8） */
@@ -540,7 +540,7 @@ export const PlaylistEditor: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0E0C20' },
+  root: { flex: 1, backgroundColor: CR.deepest },
   page: { flex: 1 },
   head: {
     flexDirection: 'row',

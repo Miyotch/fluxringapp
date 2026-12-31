@@ -560,8 +560,8 @@ const TK = {
 } as const;
 
 const tk = StyleSheet.create({
-  // CreditsBackdrop の外周色（CR.deepest、後方で定義のためここでは直値）と揃える
-  root: { flex: 1, backgroundColor: '#05040c' },
+  // CreditsBackdrop の外周色と揃える
+  root: { flex: 1, backgroundColor: CR.deepest },
   body: { paddingHorizontal: 24, paddingBottom: 96 },
   row: { paddingVertical: 19, borderBottomWidth: 1, borderBottomColor: TK.line },
   // タイトル(項目名)16px・内容13pxの指示により、dt/ddTextの大小関係を入れ替えた
