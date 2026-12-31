@@ -16,28 +16,24 @@ import { View, Text, Pressable, StyleSheet, Platform, Animated, Easing } from 'r
 import { COLOR } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { useBottomInset } from '../lib/safeArea';
-import {
-  TabHomeIcon,
-  TabCollectionIcon,
-  TabMediaIcon,
-  TabSettingsIcon,
-  LockIcon,
-} from './icons';
+import { LockIcon } from './icons';
 import { TabTopIndicator } from './TabGlow';
+import FooterIcon, { type FooterIconName } from './footerIcon/src/FooterIcon';
+import { useIsWideTablet } from '../lib/responsive';
 
 export type TabKey = 'home' | 'collection' | 'vip' | 'media' | 'settings';
 
-type TabIcon = React.FC<{ size?: number; color?: string }>;
-type TabDef = { key: TabKey; labelKey: string; Icon?: TabIcon; glyph?: string };
+type TabDef = { key: TabKey; labelKey: string; icon?: FooterIconName; glyph?: string };
 
-// アイコンは assets/icons/tab_*.svg を icons.tsx へ移植したもの。
+// 4 タブの絵は画像（components/footerIcon。2026-12-30 の支給素材）。選んでいない
+// タブは線の絵、選んでいるタブは塗りの絵で、色は画像に入っている（tintColor は付けない）。
 // VIP は未成約時、他タブと同じ大きさの南京錠1つに差し替える（重ねバッジは廃止）。
 // 成約後（vipLocked=false）は従来どおりグリフ（✦）のまま。
 const TABS: TabDef[] = [
-  { key: 'home',       labelKey: 'tab.home',       Icon: TabHomeIcon },
-  { key: 'collection', labelKey: 'tab.collection', Icon: TabCollectionIcon },
-  { key: 'media',      labelKey: 'tab.media',      Icon: TabMediaIcon },
-  { key: 'settings',   labelKey: 'tab.settings',   Icon: TabSettingsIcon },
+  { key: 'home',       labelKey: 'tab.home',       icon: 'home' },
+  { key: 'collection', labelKey: 'tab.collection', icon: 'playlist' },
+  { key: 'media',      labelKey: 'tab.media',      icon: 'media' },
+  { key: 'settings',   labelKey: 'tab.settings',   icon: 'settings' },
 ];
 
 // タップの余白。iPhone は画面の端（ベゼル／ホームインジケータ）ぎりぎりまで
@@ -90,6 +86,8 @@ export const Footer: React.FC<FooterProps> = ({
   }, [pulseKey, pulse]);
   // ホームインジケータ（34pt）を避ける。従来の固定値を下回らないようにする。
   const padBottom = useBottomInset(Platform.OS === 'ios' ? 20 : 12);
+  // 絵の大きさ：スマホ 24pt、横長のタブレット 26pt（箱 glyphWrap は 40×32 のまま）
+  const iconVariant = useIsWideTablet() ? 'tablet' : 'phone';
   return (
     <View style={[styles.bar, transparent && styles.barTransparent, { paddingBottom: padBottom }]}>
       {/* タブ上端のシアンのインジケータ（v99 .tb.on::before 相当）。タブと同じ
@@ -138,8 +136,8 @@ export const Footer: React.FC<FooterProps> = ({
                 tab.key === 'collection' && { transform: [{ scale: pulse }] },
               ]}
             >
-              {tab.Icon ? (
-                <tab.Icon size={22} color={tint} />
+              {tab.icon ? (
+                <FooterIcon name={tab.icon} focused={isActive} variant={iconVariant} />
               ) : isVip && vipLocked ? (
                 <LockIcon size={22} color={tint} />
               ) : (

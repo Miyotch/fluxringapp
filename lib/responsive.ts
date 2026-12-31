@@ -22,3 +22,12 @@ export function useFormWidthStyle(): { width: number; alignSelf: 'center' } | nu
   if (width < TABLET_BREAKPOINT) return null;
   return { width: width * FORM_WIDTH_RATIO, alignSelf: 'center' };
 }
+
+/**
+ * 横長のタブレット（iPad の横向きなど）か。短い辺が 600pt 以上で、横が縦より長いとき true。
+ * 支給素材（フッターの絵・ホームのボタン）の 'tablet' 版を選ぶ判定に使う。
+ */
+export function useIsWideTablet(): boolean {
+  const { width, height } = useWindowDimensions();
+  return Math.min(width, height) >= 600 && width > height;
+}

@@ -23,6 +23,7 @@ import {
   LayoutChangeEvent,
   useWindowDimensions,
   AccessibilityInfo,
+  AppState,
   // 起動時の intro だけは reanimated ではなく RN 本体の Animated で書く
   // （PR #105 と同じ理由。launch→app の境界でワークレットを走らせない）。
   // この画面は reanimated の Animated / Easing も使うので別名で取り込む。
@@ -67,10 +68,12 @@ import {
   CARD_ASPECT,
 } from '../components/CardGL';
 import { OrbitBuyButton } from '../components/OrbitBuyButton';
+import HomeCardButton from '../components/homeCardButton/src/HomeCardButton';
 import { FavBead, FlyDot, PreviewBead, BEAD_HIT, BEAD_STEP } from '../components/FavBead';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { MarqueeText } from '../components/MarqueeText';
-import { useT } from '../lib/i18n';
+import { useT, useI18n } from '../lib/i18n';
+import { useIsWideTablet } from '../lib/responsive';
 import { prefetchArt, waitArt } from '../lib/artPrefetch';
 import { usePlaybackOptional } from '../lib/playback';
 import { PurchaseParticles } from '../components/PurchaseParticles';
@@ -674,11 +677,13 @@ export const DiscoverScreen: React.FC<Props> = ({
   // 再生バナーが出ているとき、購入ボタンの下端がバナーに掛かる分だけ上げる
   // （今の寸法では 100px の余白で足りており、ふだんは動かない）
   const BOTTOM_BASE = Math.max(BOTTOM_BASE_RAW, bottomInset + bannerInset + 12);
-  // カード下端から28pt空け、カードとボタンをひとつのまとまりにする。
+  // カード下端から36pt空けてボタンを置く（2026-12-30 の支給素材の指定。それまでは28pt）。
   // 再生バナーがある場合は、その上に収まるよう位置を制限する。
-  const BUY_H = 44;
+  // ボタンの見た目はスマホ 160×44pt、横長のタブレット 188×48pt。
+  const wideTablet = useIsWideTablet();
+  const BUY_H = wideTablet ? 48 : 44;
   const buyCenterIdeal =
-    cardCenterY + cardH / 2 + 28 + BUY_H / 2 + layoutAdjust.homeCardOffsetY;
+    cardCenterY + cardH / 2 + 36 + BUY_H / 2 + layoutAdjust.homeCardOffsetY;
   const buyCenterMax = contentH - (bannerInset > 0 ? bannerInset + 12 : 12) - BUY_H / 2;
   const BUY_TOP = Math.min(buyCenterIdeal, buyCenterMax) - BUY_H / 2;
 
@@ -1666,6 +1671,23 @@ export const DiscoverScreen: React.FC<Props> = ({
     setPurchaseTarget(shown);
   }, [shown, isOwned, purchase]);
 
+  // カード下のボタン：所有済みはマイリストのそのカードへ、未購入は購入の確認へ
+  const onBuyButtonPress = useCallback(() => {
+    if (!shown) return;
+    if (isOwned(shown)) onOpenMyList?.(shown.id);
+    else handleBuy();
+  }, [shown, isOwned, onOpenMyList, handleBuy]);
+
+  // アプリが前面にある間だけ、ボタンの光を呼吸させる（発熱対策）。この画面はホームの
+  // タブを開いている間だけマウントされるので、見るのはアプリの前面・背面だけでよい
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setAppActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  // ボタンの画像は日本語の字だけ。ほかの言語ではこれまでのボタンを出す
+  const { lang } = useI18n();
+
   // ポップアップの金額 or 確定ボタン → OS の課金シートへ。
   // ここでは所有状態も演出も動かさない。成立したかどうかは purchase.onSuccess で受ける
   // （requestPurchase の戻り値は結果ではないため）。
@@ -2121,27 +2143,39 @@ export const DiscoverScreen: React.FC<Props> = ({
           ]}
           pointerEvents="box-none"
         >
-          {/* 下部: 未購入は購入ボタン「周回する光」（仕様 v2・「購入する」だけで価格は
-              出さない）。所有済みは HOME では再生せず、マイリストへの一行だけ
-              （2026-09-25 岡さん指示）。裏返し中も位置は動かさない。 */}
+          {/* 下部: 未購入は「購入する」（価格は出さない）、所有済みは「マイリストへ」。
+              HOME では再生せず、聴く場所はマイリストにまとめる（2026-09-25 岡さん指示）。
+              裏返し中も位置は動かさない。 */}
           <View style={[styles.bottom, { top: BUY_TOP, height: BUY_H }]} pointerEvents="box-none">
-            {/* 購入ボタンと所有済みの「マイリスト」は同じ部品（形・大きさ・周回する光）。
-                買った瞬間は「購入する」が「マイリスト」へフェードで替わる */}
-            <OrbitBuyButton
-              accent="violet"
-              width={Math.round(cardW * 0.68)}
-              height={BUY_H}
-              owned={isOwned(shown)}
-              ownedLabel={t('home.myList')}
-              priceLabel={shown ? purchase?.displayPriceOf(shown.id) : undefined}
-              state={!isOwned(shown) && purchase?.state === 'busy' ? 'pending' : 'idle'}
-              active={orbitActive}
-              onPress={() => {
-                if (!shown) return;
-                if (isOwned(shown)) onOpenMyList?.(shown.id);
-                else handleBuy();
-              }}
-            />
+            {lang === 'ja' ? (
+              // 画像のボタン（components/homeCardButton。2026-12-30 の支給素材）。字・影・
+              // アイコンは画像に入っている。「購入する」だけ光が 8 秒で呼吸し、買った瞬間は
+              // 450ms で「マイリストへ」に替わる。key はカードの ID だけ（購入の状態を
+              // 含めると、切り替わりの動きが出ない）。
+              // 押せなくするのは購入の処理中だけ。商品情報が取れなかったあとは、押すと
+              // 取り直す作り（usePurchaseFlow の start）なので、押せるままにしておく。
+              <HomeCardButton
+                key={shown?.id ?? 'none'}
+                state={isOwned(shown) ? 'list' : 'buy'}
+                active={appActive}
+                disabled={!isOwned(shown) && purchase?.state === 'busy'}
+                variant={wideTablet ? 'tablet' : 'phone'}
+                onPress={onBuyButtonPress}
+              />
+            ) : (
+              // 画像の字は日本語だけなので、ほかの言語ではこれまでのボタン（文字を描く）を出す
+              <OrbitBuyButton
+                accent="violet"
+                width={Math.round(cardW * 0.68)}
+                height={BUY_H}
+                owned={isOwned(shown)}
+                ownedLabel={t('home.myList')}
+                priceLabel={shown ? purchase?.displayPriceOf(shown.id) : undefined}
+                state={!isOwned(shown) && purchase?.state === 'busy' ? 'pending' : 'idle'}
+                active={orbitActive}
+                onPress={onBuyButtonPress}
+              />
+            )}
           </View>
         </RNAnimated.View>
       </View>
