@@ -68,8 +68,9 @@ import {
   CardGL,
   CARD_ASPECT,
 } from '../components/CardGL';
-import { OrbitBuyButton } from '../components/OrbitBuyButton';
+import { useLowPowerMode } from 'expo-battery';
 import HomeCardButton from '../components/homeCardButton/src/HomeCardButton';
+import HomeCardButtonText from '../components/HomeCardButtonText';
 import { FavBead, FlyDot, PreviewBead, BEAD_HIT, BEAD_STEP } from '../components/FavBead';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { MarqueeText } from '../components/MarqueeText';
@@ -79,7 +80,6 @@ import { prefetchArt, waitArt } from '../lib/artPrefetch';
 import { usePlaybackOptional } from '../lib/playback';
 import { PurchaseParticles } from '../components/PurchaseParticles';
 import { PURCHASE, HOME_INTRO, homeCardWidth } from '../constants/design-tokens';
-import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing';
 import { JP_SERIF_FONT } from '../constants/fonts';
 import { useBackgroundLayersConfig } from '../lib/backgroundLayers';
 import { useLayoutAdjustConfig } from '../lib/layoutAdjust';
@@ -1558,13 +1558,6 @@ export const DiscoverScreen: React.FC<Props> = ({
       }
     },
   );
-  // 購入ボタンの周回する光を回すか（1=回す）。カードを送っている間・裏返して
-  // いる間は止め、止まった角度から続きを回す（仕様 v2 §7）
-  const orbitActive = useDerivedValue<number>(() =>
-    carBusy.value < 0.5 && scrolling.value < 0.5 && Math.abs(cardRotation.value) < FAV_HIDE_DEG
-      ? 1
-      : 0,
-  );
   const favLayerStyle = useAnimatedStyle(() => ({
     opacity: favVis.value,
     transform: [
@@ -1689,8 +1682,17 @@ export const DiscoverScreen: React.FC<Props> = ({
     const sub = AppState.addEventListener('change', (st) => setAppActive(st === 'active'));
     return () => sub.remove();
   }, []);
-  // ボタンの画像は日本語の字だけ。ほかの言語ではこれまでのボタンを出す
+  // 端末の省電力モードでは、背景を静止画1枚にする
+  const lowPower = useLowPowerMode();
+  // 支給部品のボタンの画像は日本語の字だけ。ほかの言語では文字を重ねる版を出す
   const { lang } = useI18n();
+  const cardButton = {
+    state: isOwned(shown) ? 'list' : 'buy',
+    active: appActive,
+    disabled: purchase?.ownershipReady === false || purchase?.state === 'busy',
+    variant: wideTablet ? 'tablet' : 'phone',
+    onPress: onBuyButtonPress,
+  } as const;
 
   // ポップアップの金額 or 確定ボタン → OS の課金シートへ。
   // ここでは所有状態も演出も動かさない。成立したかどうかは purchase.onSuccess で受ける
@@ -1987,7 +1989,7 @@ export const DiscoverScreen: React.FC<Props> = ({
           {videoBackdrop ? (
             // この画面はホームのタブを開いている間だけマウントされる。背面に回ったときの
             // 停止は部品の側でも行う
-            <HomeBackground active={appActive} />
+            <HomeBackground active={appActive} forceStill={lowPower} />
           ) : starfield ? (
             <HomeStarfield width={screenW} height={slideH} clouds={backdropMode === 'clouds'} bandY={bandY} />
           ) : backdropMode === 'image' ? (
@@ -2155,33 +2157,19 @@ export const DiscoverScreen: React.FC<Props> = ({
               HOME では再生せず、聴く場所はマイリストにまとめる（2026-09-25 岡さん指示）。
               裏返し中も位置は動かさない。 */}
           <View style={[styles.bottom, { top: BUY_TOP, height: BUY_H }]} pointerEvents="box-none">
+            {/* 光が 8 秒で呼吸するのは「購入する」だけ。買った瞬間は 450ms で「マイリストへ」に
+                替わる。key はカードの ID だけ（購入の状態を含めると、切り替わりの動きが出ない）。
+                購入済みかを確認している間と、購入の処理中は押せない */}
             {lang === 'ja' ? (
-              // 画像のボタン（components/homeCardButton。2026-12-30 の支給素材）。字・影・
-              // アイコンは画像に入っている。「購入する」だけ光が 8 秒で呼吸し、買った瞬間は
-              // 450ms で「マイリストへ」に替わる。key はカードの ID だけ（購入の状態を
-              // 含めると、切り替わりの動きが出ない）。
-              // 押せなくするのは購入の処理中だけ。商品情報が取れなかったあとは、押すと
-              // 取り直す作り（usePurchaseFlow の start）なので、押せるままにしておく。
-              <HomeCardButton
-                key={shown?.id ?? 'none'}
-                state={isOwned(shown) ? 'list' : 'buy'}
-                active={appActive}
-                disabled={!isOwned(shown) && purchase?.state === 'busy'}
-                variant={wideTablet ? 'tablet' : 'phone'}
-                onPress={onBuyButtonPress}
-              />
+              // 支給部品（字・影・アイコンが画像に入っている）
+              <HomeCardButton key={shown?.id ?? 'none'} {...cardButton} />
             ) : (
-              // 画像の字は日本語だけなので、ほかの言語ではこれまでのボタン（文字を描く）を出す
-              <OrbitBuyButton
-                accent="violet"
-                width={Math.round(cardW * 0.68)}
-                height={BUY_H}
-                owned={isOwned(shown)}
-                ownedLabel={t('home.myList')}
-                priceLabel={shown ? purchase?.displayPriceOf(shown.id) : undefined}
-                state={!isOwned(shown) && purchase?.state === 'busy' ? 'pending' : 'idle'}
-                active={orbitActive}
-                onPress={onBuyButtonPress}
+              // 日本語以外は、字のない素材に文字を重ねる（説明書の指定）
+              <HomeCardButtonText
+                key={shown?.id ?? 'none'}
+                {...cardButton}
+                buyLabel={t('buy.label')}
+                listLabel={t('home.myList')}
               />
             )}
           </View>
@@ -2198,8 +2186,8 @@ export const DiscoverScreen: React.FC<Props> = ({
       )}
 
       {/* 購入確認ポップアップ。
-          金額はストアのローカライズ価格（displayPrice）を正とし、未取得のときだけ
-          pricing.ts の ¥2,500 にフォールバックする。track.priceLabel は
+          金額はストアのローカライズ価格（displayPrice）だけを見せる。未取得のときは
+          固定の金額で代用せず、取れるまで確定を押させない。track.priceLabel は
           buyLabel()（「購入する ¥2,500」）でボタン全体のラベルなので使わない。 */}
       <PurchaseModal
         visible={purchaseTarget != null}
@@ -2208,14 +2196,15 @@ export const DiscoverScreen: React.FC<Props> = ({
             ? {
                 id: purchaseTarget.id,
                 title: purchaseTarget.title,
-                priceLabel:
-                  purchase?.displayPriceOf(purchaseTarget.id) ?? formatPrice(TRACK_PRICE_JPY),
+                priceLabel: purchase?.displayPriceOf(purchaseTarget.id),
                 artworkUrl: purchaseTarget.artworkUrl,
               }
             : null
         }
         state={purchase?.state ?? 'idle'}
         reason={purchase?.reason}
+        priceState={purchaseTarget ? purchase?.priceStateOf(purchaseTarget.id) : undefined}
+        onRequestPrice={purchase?.refreshPrices}
         onConfirm={confirmPurchase}
         onCancel={closePurchase}
       />

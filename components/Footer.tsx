@@ -106,19 +106,6 @@ export const Footer: React.FC<FooterProps> = ({
         // .tb: OFF #9498BE / ON・VIP #60CEE0（星雲の縁取りと同じシアン）。
         const tint = isActive || isVip ? COLOR.auraCyan : COLOR.textSecondary;
 
-        // アイコンの発光（.tb.on svg drop-shadow 相当）。RN の View shadow は
-        // アルファ形状に沿う影を落とすため、SVG の細線にも馴染む。
-        // iOS のみ有効（Android の View shadow は色付き指定に対応しない）。
-        const iconGlowStyle =
-          isActive && !isVip && Platform.OS === 'ios'
-            ? {
-                shadowColor: COLOR.auraCyan,
-                shadowOpacity: 0.45,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 0 },
-              }
-            : null;
-
         return (
           <Pressable
             key={tab.key}
@@ -132,7 +119,6 @@ export const Footer: React.FC<FooterProps> = ({
             <Animated.View
               style={[
                 styles.glyphWrap,
-                iconGlowStyle,
                 tab.key === 'collection' && { transform: [{ scale: pulse }] },
               ]}
             >

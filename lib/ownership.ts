@@ -64,6 +64,8 @@ export async function clearCachedOwnedIds(uid: string): Promise<void> {
 export function subscribeOwnedIds(
   uid: string,
   onChange: (ids: string[]) => void,
+  /** 読めなかったとき（権限エラー・購読の失敗） */
+  onError?: () => void,
 ): () => void {
   try {
     return subscribeUserPurchases(
@@ -76,9 +78,11 @@ export function subscribeOwnedIds(
       },
       () => {
         // 権限エラー／オフライン。キャッシュ表示のまま続行する
+        onError?.()
       },
     )
   } catch {
+    onError?.()
     return () => {}
   }
 }

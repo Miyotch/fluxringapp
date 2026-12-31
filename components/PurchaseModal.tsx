@@ -17,10 +17,9 @@
  * 導線は BuyButton（ホーム/コレクション）→ 本モーダル（確認1枚）→
  * 金額 or 確定ボタン → OS 課金シート、で確定。
  *
- * 表示価格は props の priceLabel（ストア取得の displayPrice）を正とし、
- * 未取得のときだけ呼び出し側が pricing.ts の formatPrice(TRACK_PRICE_JPY) に
- * フォールバックする。2500 は社内の価格定義、displayPrice は実際に課金される額で
- * 役割が違う（審査上も後者の表示が安全）。
+ * 表示価格は props の priceLabel（ストア取得の displayPrice）だけ。取れていない間は
+ * 「確認しています」と出し、固定の金額で代用しない。価格を見せるまで購入の確定は押せず、
+ * 取れなかったときの確定ボタンは価格の取り直しになる。
  *
  * ■ 本環境で確認できていないこと
  *   実機 GPU での藤色・シアン枠・待機呼吸の見え方、および OS 課金シートの
@@ -40,6 +39,7 @@ import Animated, {
 import { COLOR, SPACE, ANIM } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
+import type { PriceState } from '../lib/usePurchaseFlow';
 
 export type PurchaseTarget = {
   id: string;
@@ -59,6 +59,10 @@ type Props = {
   target: PurchaseTarget | null;
   state?: PurchaseModalState;
   reason?: PurchaseModalReason;
+  /** ストアの価格の状態。ready 以外では金額を出さず、購入の確定も押させない */
+  priceState?: PriceState;
+  /** 価格を取り直す（開いたときに未取得なら自動で1回、あとは「もう一度試す」） */
+  onRequestPrice?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -85,15 +89,31 @@ export const PurchaseModal: React.FC<Props> = ({
   target,
   state = 'idle',
   reason,
+  priceState = 'loading',
+  onRequestPrice,
   onConfirm,
   onCancel,
 }) => {
   const t = useT();
   const busy = state === 'busy';
   const failed = state === 'failed';
+  const priceLabel = target?.priceLabel ?? '';
+  // 価格を見せる前に、決済の確認へ進ませない
+  const priceReady = priceState === 'ready' && !!priceLabel;
+  const priceLoading = !priceReady && priceState === 'loading';
+  const priceFailed = !priceReady && !priceLoading;
   // 再試行しても結果が変わらない状態では確定ボタン自体を出さない。
   // not_registered = ストア未登録／審査未通過、pending = 承認待ち（ユーザーに打つ手がない）。
-  const hideConfirm = (failed && reason === 'not_registered') || state === 'pending';
+  const hideConfirm =
+    (failed && reason === 'not_registered') || state === 'pending' || priceState === 'not_registered';
+
+  // 開いたときに価格が無ければ取りにいく（起動時の取得が失敗していても買えるように）
+  const targetId = target?.id;
+  useEffect(() => {
+    if (visible && targetId && !priceReady) onRequestPrice?.();
+    // 開いたとき・曲が替わったときに1回だけ。取れなかったあとは「もう一度試す」で取り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, targetId]);
 
   // 枠の呼吸（ActivityIndicator は灰色スピナーがダークトンマナから浮くため使わない）
   const borderAlpha = useSharedValue(BORDER_ALPHA_IDLE);
@@ -139,21 +159,25 @@ export const PurchaseModal: React.FC<Props> = ({
     message = t('buy.cancelled');
   } else if (state === 'pending') {
     message = t('buy.pending');
+  } else if (priceFailed) {
+    messageColor = FUJI;
+    message = priceState === 'not_registered' ? t('buy.err.notRegistered') : t('buy.err.unavailable');
   }
 
   // 確定ボタンのラベル。失敗（再試行可）は「もう一度試す」に差し替えるが、
   // 枠はシアンのまま——押させるボタンに藤色を乗せると警告に見えて押せなくなる。
   const confirmLabel = busy
     ? t('buy.busy')
-    : failed
+    : failed || priceFailed
       ? t('buy.retry')
       : t('buy.label');
+  // 価格が取れていないときの確定ボタンは、購入ではなく価格の取り直し
+  const handleConfirm = priceReady ? onConfirm : () => onRequestPrice?.();
+  const confirmDisabled = busy || priceLoading;
 
   // 閉じる側の文言。エラー／承認待ちでは「キャンセル」ではなく「閉じる」
   const cancelLabel =
     failed || state === 'pending' ? t('common.close') : t('common.cancel');
-
-  const priceLabel = target?.priceLabel ?? '';
 
   return (
     <Modal
@@ -182,10 +206,10 @@ export const PurchaseModal: React.FC<Props> = ({
               世界観に合わず、文字幅いっぱいに伸びて主張が強すぎる。 */}
           <Pressable
             onPress={onConfirm}
-            disabled={busy}
+            disabled={busy || !priceReady}
             hitSlop={{ top: 6, bottom: 10, left: 24, right: 24 }}
             accessibilityRole="button"
-            accessibilityLabel={t('buy.a11yPrice', { price: priceLabel })}
+            accessibilityLabel={priceReady ? t('buy.a11yPrice', { price: priceLabel }) : priceLoading ? t('buy.priceLoading') : t('buy.priceNone')}
             style={({ pressed }) => [
               styles.priceHit,
               busy && { opacity: 0.42 },
@@ -194,9 +218,13 @@ export const PurchaseModal: React.FC<Props> = ({
           >
             {({ pressed }) => (
               <>
-                <Text style={styles.price}>{priceLabel}</Text>
+                {priceReady ? (
+                  <Text style={styles.price}>{priceLabel}</Text>
+                ) : (
+                  <Text style={styles.priceWait}>{priceLoading ? t('buy.priceLoading') : t('buy.priceNone')}</Text>
+                )}
                 {/* 34px は「¥2,500」の文字幅より短く、下線に見せないための値 */}
-                {!busy && (
+                {!busy && priceReady && (
                   <View
                     style={[styles.hairline, pressed && { backgroundColor: HAIRLINE_ON }]}
                   />
@@ -221,13 +249,15 @@ export const PurchaseModal: React.FC<Props> = ({
                 styles.confirmBtn,
                 busy && styles.confirmBtnBusy,
                 confirmAnim,
+                priceLoading && !busy && { opacity: 0.42 },
               ]}
             >
               <Pressable
                 style={styles.confirmHit}
-                onPress={onConfirm}
-                disabled={busy}
+                onPress={handleConfirm}
+                disabled={confirmDisabled}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: confirmDisabled }}
                 accessibilityLabel={confirmLabel}
                 // 二重タップ防止は disabled が正。opacity で「押した風」に見せない
                 onPressIn={() => { pressOpacity.value = 0.7; }}
@@ -239,7 +269,7 @@ export const PurchaseModal: React.FC<Props> = ({
                   </Text>
                   {/* BuyButton の label(13/ls3) + price(11/#8FD4DE) の関係を踏襲。
                       busy と再試行では金額の副 Text を出さない。 */}
-                  {!busy && !failed && !!priceLabel && (
+                  {!busy && !failed && priceReady && (
                     <Text style={styles.confirmPrice}>{priceLabel}</Text>
                   )}
                 </View>
@@ -312,6 +342,8 @@ const styles = StyleSheet.create({
     // BuyButton の price は 11px/ls1。モーダル内の金額は「読ませる値」なので字間で階層差をつける
     letterSpacing: 1.6,
   },
+  // 価格が出るまでの文字。高さを価格の行（22pt）にそろえ、出たときに下がずれないようにする
+  priceWait: { color: COLOR.textSecondary, fontSize: 13, lineHeight: 28 },
   hairline: {
     width: 34,
     height: 1,

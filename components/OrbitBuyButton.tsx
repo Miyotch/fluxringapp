@@ -50,7 +50,6 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path as SvgPath } from 'react-native-svg';
-import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing';
 import { useT } from '../lib/i18n';
 
 const W = 152;
@@ -82,7 +81,6 @@ type Props = {
   owned?: boolean;
   /** 所有済みのとき ▶ の代わりに出す文字（ホームの「マイリスト」。2026-10-19 岡さん指定） */
   ownedLabel?: string;
-  priceJpy?: number;
   /** ストア取得のローカライズ表示価格。読み上げにだけ使う（ボタンには出さない） */
   priceLabel?: string;
   /** pending=購入シート表示中・決済処理中 / unavailable=商品情報が取れない。どちらも押せない */
@@ -112,7 +110,6 @@ export const OrbitBuyButton: React.FC<Props> = ({
   height = H,
   owned = false,
   ownedLabel,
-  priceJpy = TRACK_PRICE_JPY,
   priceLabel,
   state = 'idle',
   active,
@@ -130,7 +127,6 @@ export const OrbitBuyButton: React.FC<Props> = ({
     return { outer, ring };
   }, [W, H, R]);
   const t = useT();
-  const price = priceLabel ?? formatPrice(priceJpy);
   const disabled = state !== 'idle';
 
   const [reduced, setReduced] = useState(false);
@@ -244,7 +240,7 @@ export const OrbitBuyButton: React.FC<Props> = ({
       accessibilityRole="button"
       accessibilityState={{ disabled, busy: state === 'pending' }}
       accessibilityLabel={
-        owned ? (ownedLabel ? t('buy.ownedA11y', { label: ownedLabel }) : t('buy.play')) : t('buy.a11yPrice', { price })
+        owned ? (ownedLabel ? t('buy.ownedA11y', { label: ownedLabel }) : t('buy.play')) : priceLabel ? t('buy.a11yPrice', { price: priceLabel }) : t('buy.label')
       }
     >
       <Animated.View

@@ -53,7 +53,6 @@ import { StarIcon } from '../components/icons';
 import type { CardOrigin, CardOriginItem } from '../components/CardAfterimage';
 import { useT } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
-import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing';
 import { useAudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { previewUrl as r2PreviewUrl } from '../lib/r2';
@@ -395,11 +394,11 @@ export const CollectionScreen: React.FC<Props> = ({
   ).current;
 
   // 購入確認モーダル（PurchaseModal）用の金額表示。ストアのローカライズ価格を
-  // 正とし、未取得のときだけ pricing.ts の ¥2,500 にフォールバックする。
+  // だけを見せ、未取得のときは固定の金額で代用しない（確認画面が取り直す）。
   // 「購入する」ボタン自体には金額を出さない方針のため、ボタンラベル
   // （t('collection.buy')）には渡さず、確認モーダルの表示にだけ使う。
   const priceOf = (item: CollectionItem) =>
-    purchase?.displayPriceOf(item.id) ?? formatPrice(TRACK_PRICE_JPY);
+    purchase?.displayPriceOf(item.id);
 
   // 「すべて」の板に並べる作品。連作の定位置＝この配列の順序がそのまま枠の順序。
   const works = useMemo<CollectionItem[]>(() => {
@@ -1593,6 +1592,8 @@ export const CollectionScreen: React.FC<Props> = ({
         }
         state={purchase?.state ?? 'idle'}
         reason={purchase?.reason}
+        priceState={purchaseTarget ? purchase?.priceStateOf(purchaseTarget.id) : undefined}
+        onRequestPrice={purchase?.refreshPrices}
         // 金額 / 確定ボタンのどちらも OS の課金シートを起動する。
         // 所有化と onBuy は成立してから（上の purchase.onSuccess）行う。
         onConfirm={() => {
