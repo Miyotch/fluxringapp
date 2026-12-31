@@ -59,6 +59,7 @@ import { HomeStarfield } from '../components/HomeStarfield';
 import { bandAnchorBelowCard } from '../lib/homeNebulaBand';
 import { BackdropSky } from '../components/BackdropSky';
 import { BackdropImage } from '../components/BackdropImage';
+import HomeBackground from '../components/homeBackground/src/HomeBackground';
 import { useBackdropMode } from '../lib/backdropMode';
 import { BackdropVeil } from '../components/BackdropVeil';
 import { CardVeil } from '../components/CardVeil';
@@ -655,6 +656,9 @@ export const DiscoverScreen: React.FC<Props> = ({
   const backdropMode = useBackdropMode();
   // 'nebula'（天の川の帯）と 'clouds'（これまでの雲）はどちらも HomeStarfield が描く
   const starfield = backdropMode === 'nebula' || backdropMode === 'clouds';
+  // 'video'（支給素材の背景）は、明るさと膜が素材に焼き込み済み。減光・粒状感・カードを
+  // 開いたときの幕を重ねず、調律陣も出さない（素材の説明書の指定）
+  const videoBackdrop = backdropMode === 'video';
   // カード本体／下部ボタン行の縦位置の運営調整（設定→ボタン位置調整のスライダー）。
   // 既定値(0)では今の位置のまま変わらない。
   const layoutAdjust = useLayoutAdjustConfig();
@@ -811,7 +815,7 @@ export const DiscoverScreen: React.FC<Props> = ({
     return scrolling.value > 0.5 || carBusy.value > 0.5 || aProg > 0.02 ? 0 : 1;
   }, [scrolling, carBusy, cardRotation]);
   // カードを出さないビルドではフロートの消費者が居ないので、フレームコールバックごと止める
-  const floatY = useIdleFloat(damp, !DEBUG_BACKDROP_ONLY && !starfield, 3);
+  const floatY = useIdleFloat(damp, !DEBUG_BACKDROP_ONLY && !starfield && !videoBackdrop, 3);
   // カード下の接地影（CardGround）は 2026-10-18 に撤去した。影の代わりに
   // カード外周の 1pt の縁取り（CardSurface の (d)）で輪郭を出す（岡さん指定）。
 
@@ -1980,7 +1984,11 @@ export const DiscoverScreen: React.FC<Props> = ({
           pointerEvents="none"
         >
           {backdropMode === 'image' && <BackdropImage width={screenW} height={slideH} />}
-          {starfield ? (
+          {videoBackdrop ? (
+            // この画面はホームのタブを開いている間だけマウントされる。背面に回ったときの
+            // 停止は部品の側でも行う
+            <HomeBackground active={appActive} />
+          ) : starfield ? (
             <HomeStarfield width={screenW} height={slideH} clouds={backdropMode === 'clouds'} bandY={bandY} />
           ) : backdropMode === 'image' ? (
           <BackdropSky
@@ -2030,7 +2038,7 @@ export const DiscoverScreen: React.FC<Props> = ({
           参照の z 順どおり調律陣より上・カードより下。
           旧・減光レイヤーと粒状感レイヤーの 2 枚を 1 枚の Canvas へ統合。
           減光・粒状は空の一部なので intro の進行度は① と共有する */}
-      {slideH > 0 && (
+      {slideH > 0 && !videoBackdrop && (
         <RNAnimated.View
           style={[StyleSheet.absoluteFill, { opacity: intro.sky }]}
           pointerEvents="none"
@@ -2043,7 +2051,7 @@ export const DiscoverScreen: React.FC<Props> = ({
 
       {/* 参照 .ca-veil。カードを開くと背景だけが沈む（カードより下に置く）。
           幕そのものは静的な Canvas で、濃さはこのラッパの opacity が持つ。 */}
-      {slideH > 0 && !DEBUG_BACKDROP_ONLY && (
+      {slideH > 0 && !DEBUG_BACKDROP_ONLY && !videoBackdrop && (
         <RNAnimated.View
           style={[StyleSheet.absoluteFill, { opacity: detail }]}
           pointerEvents="none"

@@ -113,7 +113,7 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
 
         {/* 背景の見比べ（この端末だけ。保存ボタンは不要でその場で切り替わる） */}
         <View style={styles.modeRow}>
-          {(['nebula', 'clouds', 'sky'] as const).map((m) => (
+          {(['video', 'nebula', 'clouds', 'sky'] as const).map((m) => (
             <Pressable
               key={m}
               onPress={() => setBackdropMode(m)}
@@ -122,11 +122,16 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
               accessibilityState={{ selected: backdropMode === m }}
             >
               <Text style={[styles.modeLabel, backdropMode === m && styles.modeLabelOn]}>
-                {m === 'nebula' ? '帯の星雲' : m === 'clouds' ? 'これまでの星雲' : '以前の星空'}
+                {m === 'video' ? '新しい背景' : m === 'nebula' ? '帯の星雲' : m === 'clouds' ? 'これまでの星雲' : '以前の星空'}
               </Text>
             </Pressable>
           ))}
         </View>
+        {backdropMode === 'video' && (
+          <Text style={styles.modeNote}>
+            新しい背景は、位置・大きさ・ゆらぎを変えられません（素材に合わせて固定しています）。
+          </Text>
+        )}
         {backdropMode === 'image' && (
           <Text style={styles.modeNote}>
             画像のあいだ、星雲のスライダーは効きません（星の明滅と調律陣はそのままです）。この切り替えはこの端末だけです。
@@ -153,7 +158,7 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
           <Text style={styles.modeNote}>戻るとHOMEで確認できます。ゆらぎを停止すると星雲の濃淡変化・星の流れが止まります。OSの「アニメーションを無効化」でも静止します。</Text>
         </>}
 
-        {backdropMode !== 'orbit' && backdropMode !== 'nebula' && backdropMode !== 'clouds' && <>
+        {backdropMode !== 'video' && backdropMode !== 'orbit' && backdropMode !== 'nebula' && backdropMode !== 'clouds' && <>
         {/* ミニプレビュー */}
         <View style={[styles.previewFrame, { width: previewW, height: previewH }]}>
           {backdropMode === 'image' && <BackdropImage width={previewW} height={previewH} />}
