@@ -95,7 +95,7 @@ const JA: Dict = {
   // 実体のある 001〜005 の先は Coming Soon に置き換える
   'collection.comingSoon': 'Coming Soon',
   // マイプレイリスト（スロット形式。1 は所有曲すべて、2 以降は自分で作る）
-  'playlist.allOwned': '所有カード',
+  'playlist.allOwned': 'マイリスト',
   'playlist.new': '新しいプレイリスト',
   'playlist.defaultName': 'プレイリスト {n}',
   'playlist.count': '{n} 曲',
@@ -354,7 +354,7 @@ const EN: Dict = {
   'collection.ownedHere': 'You own this',
   'collection.wishHere': 'On your wishlist',
   'collection.comingSoon': 'Coming Soon',
-  'playlist.allOwned': 'Owned cards',
+  'playlist.allOwned': 'My List',
   'playlist.new': 'New playlist',
   'playlist.defaultName': 'Playlist {n}',
   'playlist.count': '{n} tracks',
