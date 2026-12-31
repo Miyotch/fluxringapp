@@ -14,6 +14,7 @@
  *   8. ボタン位置調整    （ホームのカード/下部ボタン行・ウィッシュ作品詳細の
  *                         ★/試聴/購入するの行の縦位置をスライダーで調整）
  *   9. サインアウト
+ *   ※ 7・8 は運営者にだけ出す（lib/useIsAdmin.ts。2026-12-31）
  *
  * CLAUDE.md の遷移図「アカウント / 購入の復元 → Artistのご紹介 → 言語 / サポート / 情報」
  * と同じ粒度。規約類の4点は 6.情報 の下にまとめ、退会は 1.アカウント の中に置く。
@@ -44,6 +45,7 @@ import {
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
+import { useIsAdmin } from '../lib/useIsAdmin';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 
 export type SettingsKey =
@@ -72,6 +74,8 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
   const t = useT();
   const scrollTop = useTopInset(12); // 従来 56px（=44+12）
   const { width: screenW, height: screenH } = useWindowDimensions();
+  // 運営用の2項目は運営者にだけ出す（保存すると全員のアプリに効くため）
+  const isAdmin = useIsAdmin();
 
   const rows: Row[] = [
     { key: 'account', label: t('settings.account') },
@@ -83,8 +87,12 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
     // CREDITS は「情報」の下ではなく、利用規約・プライバシーと同じ扱いで第1階層に置く
     { key: 'thanks', label: t('settings.thanks') },
     { key: 'info', label: t('settings.info') },
-    { key: 'backgroundLayers', label: t('settings.backgroundLayers') },
-    { key: 'layoutAdjust', label: t('settings.layoutAdjust') },
+    ...(isAdmin
+      ? ([
+          { key: 'backgroundLayers', label: t('settings.backgroundLayers') },
+          { key: 'layoutAdjust', label: t('settings.layoutAdjust') },
+        ] satisfies Row[])
+      : []),
     { key: 'signout', label: t('settings.signout') },
   ];
 
