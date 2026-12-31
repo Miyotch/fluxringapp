@@ -17,6 +17,8 @@ export const NIGHT = {
   center: '#0E163B',
   mid: '#0A1134',
   edge: '#080C2A',
+  /** 背景より手前に出る面（購入確認・下から出るシート） */
+  surface: '#111A42',
 } as const;
 
 export const CR = {

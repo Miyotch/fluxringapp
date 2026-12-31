@@ -40,6 +40,7 @@ import { COLOR, SPACE, ANIM } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import type { PriceState } from '../lib/usePurchaseFlow';
+import { NIGHT } from './CreditsBackdrop';
 
 export type PurchaseTarget = {
   id: string;
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: CARD_BORDER,
-    backgroundColor: '#1B1838',
+    backgroundColor: NIGHT.surface,
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.lg,
     paddingBottom: SPACE.md,

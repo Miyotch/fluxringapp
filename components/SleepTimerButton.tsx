@@ -29,6 +29,7 @@ import {
   pickerConfirm,
   pickerTick,
 } from '../lib/pickerFeedback';
+import { NIGHT } from './CreditsBackdrop';
 
 const LAST_KEY = 'fluxring.sleepTimer.lastSec';
 const DEFAULT_SEC = 30 * 60;
@@ -157,7 +158,7 @@ export function SleepTimerButton({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const st = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,.65)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#101424', padding: 24, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sheet: { backgroundColor: NIGHT.surface, padding: 24, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   title: { color: '#ECEEF7', fontSize: 20, marginBottom: 8 },
   note: { color: '#9498BE', marginBottom: 12 },
   remain: { color: '#60CEE0', fontFamily: NUM_FONT, fontSize: 16 },

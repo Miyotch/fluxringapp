@@ -703,15 +703,15 @@ const cs = StyleSheet.create({
     fontFamily: NUM_FONT,
   },
   footerWrap: { alignItems: 'center', marginTop: 46, gap: 6 },
-  // footer-mark: 9px / 字間.3em(=2.7) / --tertiary / uppercase。2行目のみ opacity 0.55
+  // footer-mark: 参照の --tertiary（白30%）と opacity 0.55 は藍色の上で読めないため、明るくしている
   footerMark: {
-    color: CR.tertiary,
+    color: CR.sub,
     fontSize: 10,
     letterSpacing: 1,
     textTransform: 'uppercase',
     fontFamily: NUM_FONT,
   },
-  footerMarkDim: { opacity: 0.55 },
+  footerMarkDim: { opacity: 0.8 },
 });
 
 export const DocumentScreen: React.FC<{ kind: DocKind; onBack: () => void }> = ({

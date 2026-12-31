@@ -71,6 +71,7 @@ import { OrbitBuyButton } from '../components/OrbitBuyButton';
 import { FavBead, BEAD_HIT } from '../components/FavBead';
 import { EqBars } from '../components/EqBars';
 import { usePlaybackOptional } from '../lib/playback';
+import { NIGHT } from '../components/CreditsBackdrop';
 
 export type CollectionItem = {
   id: string;
@@ -1708,7 +1709,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#0E0E24',
+    backgroundColor: NIGHT.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     borderTopWidth: 1,

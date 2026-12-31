@@ -25,6 +25,7 @@ import { useBottomInset } from '../lib/safeArea';
 import { JP_SERIF_FONT } from '../constants/fonts';
 import type { Playlist } from '../lib/usePlaylists';
 import { AddToListIcon } from './icons';
+import { NIGHT } from './CreditsBackdrop';
 
 export type AddTarget = { id: string; title: string };
 
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,4,12,0.55)' },
   sheet: {
-    backgroundColor: '#16173A',
+    backgroundColor: NIGHT.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
