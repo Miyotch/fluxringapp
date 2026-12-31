@@ -173,8 +173,8 @@ const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
 /**
- * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
- * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ * 両隣の札をフェードで出し入れする時間(ms)。指が画面に触れたら出し、
+ * 札が中央に止まったら消す（出すのは 2026-12-21、消すのは 2026-12-01 の岡さん方針）。
  */
 const SIDE_FADE_IN_MS = 160;
 const SIDE_FADE_OUT_MS = 240;
@@ -1457,13 +1457,14 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
-  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
-  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
-  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
-  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  // 両隣の札の濃さ（0〜1）。指が画面に触れた時点（scrolling）で出し、
+  // 指を離したあとも札が中央に止まるまで（carBusy）は残して、止まったらフェードで消す。
+  // どの端末でも、止まっているときは中央の 1 枚だけ。
+  // 12-01 は carBusy だけを見ていたので、指を置いただけでは出なかった（12-21 岡さん指摘）。
+  // 指を離した瞬間に消す形も試したが、寄せの途中で片側ずつ中途半端に消えて見えたので戻した
   const sideOp = useSharedValue(0);
   useAnimatedReaction(
-    () => carBusy.value > 0.5,
+    () => scrolling.value > 0.5 || carBusy.value > 0.5,
     (busy, prev) => {
       if (busy === prev) return;
       sideOp.value = withTiming(busy ? 1 : 0, {
@@ -1923,7 +1924,10 @@ export const DiscoverScreen: React.FC<Props> = ({
       if (Math.abs(dragX.value - rest) > 0.5) return;
       dragX.value = withSequence(
         withTiming(rest - dist, { duration: 460, easing: Easing.inOut(Easing.cubic) }),
-        withDelay(140, withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 })),
+        withDelay(
+          140,
+          withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 }),
+        ),
       );
     })(cardW * HINT_NUDGE_R);
   }, [settleActive, dragging, scrolling, cardRotation, committedSV, dragX, cardW]);
