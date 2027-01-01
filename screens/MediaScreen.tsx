@@ -12,7 +12,7 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
+
   Image,
   ImageSourcePropType,
   Pressable,
@@ -27,9 +27,9 @@ import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import { useTopInset } from '../lib/safeArea';
 import { useHardwareBack } from '../lib/useHardwareBack';
 import { useT } from '../lib/i18n';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import { InstagramIcon } from '../components/icons';
 import { NotificationsList, type Notice } from './NotificationsScreen';
+import { UiText } from '../components/text/UiText';
 
 type Sns = {
   key: string;
@@ -139,17 +139,17 @@ export const MediaScreen: React.FC<Props> = ({
       {/* 画面の見出し（明朝）とタブ（あなた宛 / 記事）。2026-10-18 岡さん指定で
           見出しを足し、タブの「メディア」を「記事」に改めた */}
       <View style={[styles.header, { paddingTop: barTop }]}>
-        <Text style={styles.h1} maxFontSizeMultiplier={1.4}>{t('tab.media')}</Text>
+        <UiText kind="screenTitle" style={styles.h1} maxFontSizeMultiplier={1.4}>{t('tab.media')}</UiText>
         <View style={styles.tabBar}>
           <Pressable style={styles.tab} onPress={() => { setTab('you'); setOpenId(null); }}>
             <View style={styles.tabLabelRow}>
-              <Text style={[styles.tabText, tab === 'you' && styles.tabTextOn]}>{t('media.tabYou')}</Text>
+              <UiText kind="button" style={[styles.tabText, tab === 'you' && styles.tabTextOn]}>{t('media.tabYou')}</UiText>
               {hasUnread && <View style={styles.tabDot} />}
             </View>
             {tab === 'you' && <View style={styles.tabUnderline} />}
           </Pressable>
           <Pressable style={styles.tab} onPress={() => setTab('media')}>
-            <Text style={[styles.tabText, tab === 'media' && styles.tabTextOn]}>{t('media.tabMedia')}</Text>
+            <UiText kind="button" style={[styles.tabText, tab === 'media' && styles.tabTextOn]}>{t('media.tabMedia')}</UiText>
             {tab === 'media' && <View style={styles.tabUnderline} />}
           </Pressable>
         </View>
@@ -159,16 +159,16 @@ export const MediaScreen: React.FC<Props> = ({
         opened ? (
           <ScrollView contentContainerStyle={styles.detail} showsVerticalScrollIndicator={false}>
             <Pressable onPress={() => setOpenId(null)} hitSlop={12} style={styles.detailBack}>
-              <Text style={styles.detailBackText}>‹ {t('media.back')}</Text>
+              <UiText kind="button" style={styles.detailBackText}>‹ {t('media.back')}</UiText>
             </Pressable>
-            {opened.date !== '' && <Text style={styles.detailDate}>{opened.date}</Text>}
-            <Text style={styles.detailTitle}>{opened.title}</Text>
-            {opened.body ? <Text style={styles.detailBody}>{opened.body}</Text> : null}
+            {opened.date !== '' && <UiText kind="sub" style={styles.detailDate}>{opened.date}</UiText>}
+            <UiText kind="sectionTitle" numberOfLines={0} style={styles.detailTitle}>{opened.title}</UiText>
+            {opened.body ? <UiText kind="body" style={styles.detailBody}>{opened.body}</UiText> : null}
           </ScrollView>
         ) : (
           <ScrollView showsVerticalScrollIndicator={false}>
             {notices.length === 0 ? (
-              <Text style={styles.emptyText}>{t('media.empty')}</Text>
+              <UiText kind="sub" style={styles.emptyText}>{t('media.empty')}</UiText>
             ) : (
               <NotificationsList
                 notices={notices}
@@ -200,7 +200,7 @@ export const MediaScreen: React.FC<Props> = ({
                 ) : s.icon ? (
                   <Image source={s.icon} style={styles.snsIcon} resizeMode="contain" />
                 ) : (
-                  <Text style={styles.snsLabel}>{s.label}</Text>
+                  <UiText kind="meta">{s.label}</UiText>
                 )}
               </Pressable>
             ))}
@@ -217,13 +217,13 @@ export const MediaScreen: React.FC<Props> = ({
                 style={styles.article}
                 onPress={() => a.linkUrl && Linking.openURL(a.linkUrl).catch(() => {})}
               >
-                <Text style={styles.articleDate}>{a.date}</Text>
-                <Text style={styles.articleTitle}>{a.title}</Text>
+                <UiText kind="sub">{a.date}</UiText>
+                <UiText kind="sectionTitle">{a.title}</UiText>
                 {/* 入れた要素だけ表示 */}
                 {a.thumbnailUrl && (
                   <Image source={{ uri: a.thumbnailUrl }} style={styles.thumb} resizeMode="cover" />
                 )}
-                {a.body && <Text style={styles.articleBody}>{a.body}</Text>}
+                {a.body && <UiText kind="sub">{a.body}</UiText>}
               </Pressable>
             ))}
             {hasMoreArticles && (
@@ -232,7 +232,7 @@ export const MediaScreen: React.FC<Props> = ({
                 onPress={onLoadMoreArticles}
                 disabled={loadingMoreArticles}
               >
-                <Text style={styles.moreLabel}>{loadingMoreArticles ? t('playback.loading') : t('media.more')}</Text>
+                <UiText kind="button" style={styles.moreLabel}>{loadingMoreArticles ? t('playback.loading') : t('media.more')}</UiText>
               </Pressable>
             )}
           </ScrollView>
@@ -252,14 +252,14 @@ const styles = StyleSheet.create({
     borderBottomColor: COLOR.border,
   },
   // 設定画面の見出し（SettingsScreen の h1）と同じ書体・大きさ
-  h1: { color: COLOR.textPrimary, fontSize: 18, letterSpacing: 0.36, marginBottom: SPACE.md, fontFamily: JP_SERIF_FONT },
+  h1: { marginBottom: SPACE.md },
   tabBar: {
     flexDirection: 'row',
     gap: SPACE.lg,
   },
   tab: { paddingBottom: SPACE.sm, alignItems: 'center' },
   tabLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tabText: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 1.3, fontWeight: '600' },
+  tabText: { color: COLOR.textSecondary },
   tabTextOn: { color: COLOR.textPrimary },
   tabDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLOR.badge },
   tabUnderline: {
@@ -268,13 +268,11 @@ const styles = StyleSheet.create({
   },
   detail: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: 60 },
   detailBack: { alignSelf: 'flex-start', paddingVertical: SPACE.sm },
-  detailBackText: { color: COLOR.textSecondary, fontSize: 14, letterSpacing: 0.5 },
-  detailDate: { marginTop: SPACE.md, color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.5, fontFamily: NUM_FONT },
-  detailTitle: { marginTop: SPACE.sm, color: COLOR.textPrimary, fontSize: 19, lineHeight: 28, letterSpacing: 0.4, fontWeight: '600' },
-  detailBody: { marginTop: SPACE.lg, color: COLOR.textPrimary, fontSize: 15, lineHeight: 27, letterSpacing: 0.3 },
+  detailBackText: { color: COLOR.textSecondary },
+  detailDate: { marginTop: SPACE.md },
+  detailTitle: { marginTop: SPACE.sm },
+  detailBody: { marginTop: SPACE.lg },
   emptyText: {
-    color: COLOR.textSecondary,
-    fontSize: 13,
     textAlign: 'center',
     marginTop: SPACE.xl,
     paddingHorizontal: SPACE.lg,
@@ -299,7 +297,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
-  snsLabel: { color: COLOR.textSecondary, fontSize: 9 },
   // 丸いのはボタンの枠のみ。アイコン自体は正方形ロゴ（note等）も含め
   // クロップせず contain で収める（枠の内側に少し余白を持たせるサイズ）
   snsIcon: { width: 26, height: 26 },
@@ -313,8 +310,6 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   // 日付＝数字表記
-  articleDate: { color: COLOR.textSecondary, fontSize: 11, letterSpacing: 0.5, fontFamily: NUM_FONT },
-  articleTitle: { color: COLOR.textPrimary, fontSize: 15, fontWeight: '600', letterSpacing: 0.3 },
   thumb: {
     width: '100%',
     aspectRatio: 16 / 9,
@@ -324,7 +319,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(58,61,114,0.25)',
     marginTop: 4,
   },
-  articleBody: { color: COLOR.textSecondary, fontSize: 13, lineHeight: 20 },
   moreBtn: {
     alignSelf: 'center',
     paddingVertical: SPACE.sm,
@@ -334,7 +328,7 @@ const styles = StyleSheet.create({
     borderColor: COLOR.border,
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
-  moreLabel: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 0.5 },
+  moreLabel: { color: COLOR.textSecondary },
 });
 
 export default MediaScreen;

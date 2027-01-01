@@ -47,6 +47,7 @@ import { useT } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
 import { useIsAdmin } from '../lib/useIsAdmin';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
+import { UiText } from '../components/text/UiText';
 
 export type SettingsKey =
   | 'introduction'
@@ -105,7 +106,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
         contentContainerStyle={[styles.scroll, { paddingTop: scrollTop }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.h1}>{t('settings.title')}</Text>
+        <UiText kind="screenTitle" style={styles.h1}>{t('settings.title')}</UiText>
 
         <View style={styles.list}>
           {rows.map((row) =>
@@ -116,7 +117,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
                 onPress={onSignOut}
                 accessibilityRole="button"
               >
-                <Text style={[styles.cardLabel, styles.signoutLabel]}>{row.label}</Text>
+                <UiText kind="body" style={[styles.cardLabel, styles.signoutLabel]}>{row.label}</UiText>
               </Pressable>
             ) : (
               <Pressable
@@ -125,7 +126,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
                 onPress={() => onSelect(row.key as SettingsKey)}
                 accessibilityRole="button"
               >
-                <Text style={styles.cardLabel}>{row.label}</Text>
+                <UiText kind="body" style={styles.cardLabel}>{row.label}</UiText>
                 <Text style={styles.chevron}>›</Text>
               </Pressable>
             ),
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   // 和文＝明朝（OS標準）/ letterSpacing = fontSize×0.02
-  h1: { color: COLOR.textPrimary, fontSize: 18, letterSpacing: 0.36, marginBottom: SPACE.lg },
+  h1: { marginBottom: SPACE.lg },
 
   // カード型の一列リスト。区切り線ではなく、角丸の枠と余白で1項目ずつ独立させる
   list: { gap: 12 },
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
   cardPressed: { opacity: 0.7 },
-  cardLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.28 },
+  cardLabel: {},
   chevron: { color: COLOR.textSecondary, fontSize: 16 },
   signout: { marginTop: 12, justifyContent: 'center' },
   signoutLabel: { color: COLOR.textSecondary },

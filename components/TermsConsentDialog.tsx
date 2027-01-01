@@ -13,14 +13,14 @@
  */
 
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, Modal, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Pressable, ScrollView, Modal, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { COLOR } from '../constants/design-tokens';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { useLaunchCopy } from '../lib/launchCopy';
 import { useI18n } from '../lib/i18n';
 import type { TermsConsentGate } from '../lib/termsConsent';
 import { LegalDocModal, type LegalDocKind } from './LegalDocModal';
+import { UiText } from './text/UiText';
 
 function formatEffective(d: Date, lang: string): string {
   if (lang === 'ja') return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 施行`;
@@ -56,61 +56,61 @@ export const TermsConsentDialog: React.FC<Props> = ({ gate, onSignOut }) => {
     <Modal visible={gate.needsConsent} transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
       <View style={s.backdrop}>
         <View style={[s.card, { maxHeight: height * 0.82 }]} accessibilityViewIsModal>
-          <Text style={s.title} accessibilityRole="header">
+          <UiText kind="sectionTitle" accessibilityRole="header">
             {firstTime
               ? l('利用規約とプライバシーポリシーをご確認ください。')
               : l('利用規約とプライバシーポリシーを改定しました。')}
-          </Text>
+          </UiText>
           {!firstTime && required.effectiveAt && (
-            <Text style={s.sub}>{formatEffective(required.effectiveAt, lang)}</Text>
+            <UiText kind="sub" style={s.sub}>{formatEffective(required.effectiveAt, lang)}</UiText>
           )}
 
           <ScrollView style={s.body} contentContainerStyle={{ paddingBottom: 4 }} showsVerticalScrollIndicator={false}>
             {firstTime ? (
-              <Text style={s.p}>{l('引き続きご利用いただくには、利用規約およびプライバシーポリシーへの同意が必要です。')}</Text>
+              <UiText kind="body" style={s.p}>{l('引き続きご利用いただくには、利用規約およびプライバシーポリシーへの同意が必要です。')}</UiText>
             ) : required.changes.length > 0 ? (
               <>
-                <Text style={s.h3}>{l('改定の要点')}</Text>
+                <UiText kind="sectionTitle" style={s.h3}>{l('改定の要点')}</UiText>
                 {required.changes.map((c, i) => (
                   <View key={i} style={s.bulletRow}>
-                    <Text style={s.bullet}>・</Text>
-                    <Text style={[s.p, { flex: 1 }]}>{c}</Text>
+                    <UiText kind="body">・</UiText>
+                    <UiText kind="body" style={[s.p, { flex: 1 }]}>{c}</UiText>
                   </View>
                 ))}
               </>
             ) : (
-              <Text style={s.p}>{l('改定後の内容をご確認のうえ、同意をお願いします。')}</Text>
+              <UiText kind="body" style={s.p}>{l('改定後の内容をご確認のうえ、同意をお願いします。')}</UiText>
             )}
 
-            <Text style={s.h3}>{l('全文')}</Text>
+            <UiText kind="sectionTitle" style={s.h3}>{l('全文')}</UiText>
             <View style={s.links}>
               <Pressable onPress={() => setDoc('terms')} hitSlop={8} accessibilityRole="link">
-                <Text style={s.link}>{l('利用規約（全文）')}</Text>
+                <UiText kind="body" style={s.link}>{l('利用規約（全文）')}</UiText>
               </Pressable>
               <Pressable onPress={() => setDoc('privacy')} hitSlop={8} accessibilityRole="link">
-                <Text style={s.link}>{l('プライバシーポリシー（全文）')}</Text>
+                <UiText kind="body" style={s.link}>{l('プライバシーポリシー（全文）')}</UiText>
               </Pressable>
             </View>
           </ScrollView>
 
-          {error && <Text style={s.error}>{error}</Text>}
+          {error && <UiText kind="sub" style={s.error}>{error}</UiText>}
 
           <View style={s.actions}>
             <Pressable style={({ pressed }) => [s.btn, s.btnPri, pressed && s.pressed]} onPress={agree}>
-              <Text style={s.btnLabel}>{l('同意して続ける')}</Text>
+              <UiText kind="button">{l('同意して続ける')}</UiText>
             </Pressable>
             {declined ? (
               <>
-                <Text style={s.note}>
+                <UiText kind="sub" style={s.note}>
                   {l('同意いただけない場合、本アプリをご利用いただけません。購入済みの作品は、同意後に引き続きご利用いただけます。')}
-                </Text>
+                </UiText>
                 <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]} onPress={onSignOut}>
-                  <Text style={s.btnGhostLabel}>{l('サインアウト')}</Text>
+                  <UiText kind="button" style={s.btnGhostLabel}>{l('サインアウト')}</UiText>
                 </Pressable>
               </>
             ) : (
               <Pressable style={({ pressed }) => [s.btn, pressed && s.pressed]} onPress={() => setDeclined(true)}>
-                <Text style={s.btnGhostLabel}>{l('同意しない')}</Text>
+                <UiText kind="button" style={s.btnGhostLabel}>{l('同意しない')}</UiText>
               </Pressable>
             )}
           </View>
@@ -141,16 +141,14 @@ const s = StyleSheet.create({
     paddingHorizontal: 22,
     paddingBottom: 20,
   },
-  title: { fontSize: 16, lineHeight: 27, letterSpacing: 1.2, color: COLOR.textPrimary, fontFamily: JP_SERIF_FONT },
-  sub: { fontSize: 11.5, color: COLOR.textSecondary, letterSpacing: 0.8, marginTop: 6 },
+  sub: { marginTop: 6 },
   body: { marginTop: 14, flexGrow: 0 },
-  h3: { fontSize: 10, letterSpacing: 2.4, color: COLOR.textSecondary, marginTop: 10, marginBottom: 7 },
-  p: { fontSize: 12.5, lineHeight: 23, color: '#C7CBE6', letterSpacing: 0.5 },
+  h3: { marginTop: 10, marginBottom: 7 },
+  p: {},
   bulletRow: { flexDirection: 'row', marginBottom: 6 },
-  bullet: { fontSize: 12.5, lineHeight: 23, color: COLOR.textSecondary },
   links: { gap: 10, marginBottom: 4 },
-  link: { fontSize: 12.5, color: COLOR.auraCyan, textDecorationLine: 'underline', letterSpacing: 0.5 },
-  error: { fontSize: 11.5, lineHeight: 18, color: '#C9A8D8', marginTop: 10, textAlign: 'center' },
+  link: { color: COLOR.auraCyan, textDecorationLine: 'underline' },
+  error: { color: '#C9A8D8', marginTop: 10, textAlign: 'center' },
   actions: { marginTop: 18, gap: 11 },
   // 起動フロー（LaunchFlow の s.btn / s.btnGhost）と同じ形
   btn: {
@@ -164,9 +162,8 @@ const s = StyleSheet.create({
   },
   btnPri: { borderColor: COLOR.auraCyan, backgroundColor: 'rgba(96,206,224,0.16)' },
   pressed: { opacity: 0.82 },
-  btnLabel: { color: COLOR.textPrimary, fontSize: 13, letterSpacing: 1.3, fontFamily: JP_SERIF_FONT },
-  btnGhostLabel: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 1.3, fontFamily: JP_SERIF_FONT },
-  note: { fontSize: 11, lineHeight: 19, color: 'rgba(148,152,190,0.8)', textAlign: 'center', letterSpacing: 0.4 },
+  btnGhostLabel: { color: COLOR.textSecondary },
+  note: { textAlign: 'center' },
 });
 
 export default TermsConsentDialog;

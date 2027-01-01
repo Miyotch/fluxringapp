@@ -18,7 +18,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
 import MaskedView from '@react-native-masked-view/masked-view';
 import Animated, {
   cancelAnimation,
@@ -31,6 +31,8 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import type { TextKind } from './text/AppText';
+import { UiText } from './text/UiText';
 
 /** 流れる速さ（pt/秒）。読める速さにとどめる */
 const SPEED = 28;
@@ -44,12 +46,13 @@ const FADE_STEPS = 8;
 
 type Props = {
   text: string;
+  /** 文字の決まり（曲名は songTitle か songTitleList） */
+  kind: TextKind;
   style?: StyleProp<TextStyle>;
   /** 収まらないときに流すか。false なら止めて右端を薄く消す */
   running?: boolean;
   /** 収まるときの寄せ方 */
   align?: 'left' | 'center';
-  maxFontSizeMultiplier?: number;
 };
 
 /** 薄く消す帯（マスク用）。dir='out' で右へ向かって消える */
@@ -64,10 +67,10 @@ const FadeBand: React.FC<{ dir: 'in' | 'out' }> = ({ dir }) => (
 
 export const MarqueeText: React.FC<Props> = ({
   text,
+  kind,
   style,
   running = false,
   align = 'left',
-  maxFontSizeMultiplier,
 }) => {
   const [boxW, setBoxW] = useState(0);
   const [textW, setTextW] = useState(0);
@@ -101,19 +104,15 @@ export const MarqueeText: React.FC<Props> = ({
     <View style={styles.box} onLayout={onBox}>
       {/* 幅を測るための見えない複製（折り返さない広さの中に置く） */}
       <View style={styles.measure} pointerEvents="none" aria-hidden>
-        <Text style={[style, styles.measureText]} maxFontSizeMultiplier={maxFontSizeMultiplier} onLayout={onMeasure}>
+        <UiText kind={kind} style={[style, styles.measureText]} numberOfLines={1} onLayout={onMeasure}>
           {text}
-        </Text>
+        </UiText>
       </View>
 
       {!overflow ? (
-        <Text
-          style={[style, { textAlign: align }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={maxFontSizeMultiplier}
-        >
+        <UiText kind={kind} style={[style, { textAlign: align }]} numberOfLines={1}>
           {text}
-        </Text>
+        </UiText>
       ) : (
         <MaskedView
           style={styles.mask}
@@ -126,19 +125,19 @@ export const MarqueeText: React.FC<Props> = ({
           }
         >
           <Animated.View style={[styles.track, { width: textW * 2 + GAP }, runStyle]}>
-            <Text style={[style, { width: textW }]} numberOfLines={1} maxFontSizeMultiplier={maxFontSizeMultiplier}>
+            <UiText kind={kind} style={[style, { width: textW }]} numberOfLines={1}>
               {text}
-            </Text>
+            </UiText>
             {moving && (
-              <Text
+              <UiText
+                kind={kind}
                 style={[style, { width: textW, marginLeft: GAP }]}
                 numberOfLines={1}
-                maxFontSizeMultiplier={maxFontSizeMultiplier}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               >
                 {text}
-              </Text>
+              </UiText>
             )}
           </Animated.View>
         </MaskedView>

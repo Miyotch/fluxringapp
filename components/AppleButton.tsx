@@ -14,7 +14,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Platform,
   Pressable,
-  Text,
+
   StyleSheet,
   type StyleProp,
   type ViewStyle,
@@ -25,6 +25,7 @@ import * as Crypto from 'expo-crypto';
 import Svg, { Path } from 'react-native-svg';
 import { COLOR, RADIUS } from '../constants/design-tokens';
 import { signInWithAppleToken } from '../lib/firebaseAuth';
+import { UiText } from './text/UiText';
 
 /** Apple ロゴ。size = 高さ（px）、幅は元の 16:18 比を保つ */
 const AppleLogo: React.FC<{ size?: number; color?: string }> = ({
@@ -122,7 +123,7 @@ export const AppleButton: React.FC<Props> = ({
       disabled={busy}
     >
       <AppleLogo size={iconSize} />
-      <Text style={[styles.label, labelStyle]}>{label}</Text>
+      <UiText kind="button" style={[styles.label, labelStyle]}>{label}</UiText>
     </Pressable>
   );
 };
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.5 },
+  label: {},
 });
 
 export default AppleButton;

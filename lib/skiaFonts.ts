@@ -1,10 +1,10 @@
 /**
- * skiaFonts.ts — Skia 描画用の EB Garamond 読み込み
+ * skiaFonts.ts — Skia 描画用の書体の読み込み
  * ------------------------------------------------------------------
- * RN の `Text` は expo-font（constants/fonts.ts）で EB Garamond を使えるが、
  * Skia の `matchFont` は **OS にインストール済みのフォントしか見ない** ため、
- * JS 側で読み込んだ書体は魔法陣（StarSeal）やカード裏の刻印（cardBackTexture）
- * には効かない。そこで同じ ttf を SkTypeface として別途読み込む。
+ * アプリに入れた書体は SkTypeface として別に読み込む。
+ *   ・魔法陣（StarSeal）の飾り文字 … EB Garamond
+ *   ・カード裏の刻印（cardBackTexture） … Noto Serif JP（曲名）と Noto Sans JP（ほか）
  *
  * 読み込みは非同期なので、App.tsx が起動時に `loadNumTypeface()` を待ってから
  * 画面を出す。以降は `numFont(size)` が同期で SkFont を返す（サイズ別キャッシュ）。
@@ -68,22 +68,31 @@ export function isLatinOnly(text: string): boolean {
 }
 
 // Bundle Japanese glyphs: Skia drawText does not use Android's text fallback.
-let japaneseTypeface: SkTypeface | null = null;
-let japanesePending: Promise<SkTypeface | null> | null = null;
-const japaneseFonts = new Map<number, SkFont>();
-export function loadJapaneseTypeface(): Promise<SkTypeface | null> {
-  if (!japanesePending) japanesePending = loadData(
-    require('../assets/fonts/NotoSansCJKjp-Regular.otf'),
-    d => Skia.Typeface.MakeFreeTypeFaceFromData(d),
-  ).then(face => { japaneseTypeface = face; return face; });
-  return japanesePending;
+// カード裏の文字: 曲名は NotoSerifJP、それ以外は NotoSansJP（画面の文字と同じ書体）。
+export type CardFont = 'sans' | 'serif';
+const cardTypefaces: Record<CardFont, SkTypeface | null> = { sans: null, serif: null };
+const cardFonts = new Map<string, SkFont>();
+let cardPending: Promise<void> | null = null;
+export function loadCardTypefaces(): Promise<void> {
+  if (!cardPending) {
+    const load = async (key: CardFont, file: number) => {
+      cardTypefaces[key] = await loadData(file, (d) => Skia.Typeface.MakeFreeTypeFaceFromData(d));
+    };
+    cardPending = Promise.all([
+      load('sans', require('../assets/fonts/NotoSansJP-Regular.ttf')),
+      load('serif', require('../assets/fonts/NotoSerifJP-Regular.ttf')),
+    ]).then(() => undefined);
+  }
+  return cardPending;
 }
-export function japaneseFont(size: number): SkFont | null {
-  if (!japaneseTypeface) return null;
-  let font = japaneseFonts.get(size);
+export function cardFont(size: number, kind: CardFont = 'sans'): SkFont | null {
+  const face = cardTypefaces[kind];
+  if (!face) return null;
+  const key = `${kind}:${size}`;
+  let font = cardFonts.get(key);
   if (!font) {
-    font = Skia.Font(japaneseTypeface, size);
-    japaneseFonts.set(size, font);
+    font = Skia.Font(face, size);
+    cardFonts.set(key, font);
   }
   return font;
 }

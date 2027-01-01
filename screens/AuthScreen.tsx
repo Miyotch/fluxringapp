@@ -18,9 +18,9 @@ import { useLaunchCopy } from '../lib/launchCopy';
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
+
   Image,
-  TextInput,
+
   Pressable,
   StyleSheet,
   StatusBar,
@@ -41,6 +41,8 @@ import {
 import { signUp, signIn, signInWithGoogleToken } from '../lib/firebaseAuth';
 import { AppleButton } from '../components/AppleButton';
 import { useFormWidthStyle } from '../lib/responsive';
+import { UiText, UiTextInput } from '../components/text/UiText';
+import { Wordmark } from '../components/Wordmark';
 
 // OAuth リダイレクト後にブラウザセッションを閉じる（expo-auth-session 必須）
 WebBrowser.maybeCompleteAuthSession();
@@ -95,7 +97,7 @@ const GoogleButton: React.FC<{
       }}
       disabled={busy}
     >
-      <Text style={styles.socialLabel}>{l("Google で続ける")}</Text>
+      <UiText kind="button">{l("Google で続ける")}</UiText>
     </Pressable>
   );
 };
@@ -143,12 +145,12 @@ export const AuthScreen: React.FC<Props> = ({ mode, onSwitchMode, onAuthenticate
 
       <View style={[styles.body, formWidthStyle]}>
         {/* アプリアイコン（ブランド名の真上・角丸のアプリアイコン風） */}
-        <Image source={require('../icon.png')} style={styles.logo} resizeMode="cover" />
-        <Text style={styles.brand}>FluxRing</Text>
-        <Text style={styles.title}>{isSignup ? l("新規登録") : l("ログイン")}</Text>
+        <Image source={require('../assets/icons/app/PlayStore_512.png')} style={styles.logo} resizeMode="cover" />
+        <View style={styles.brand}><Wordmark width={112} /></View>
+        <UiText kind="screenTitle" style={styles.title}>{isSignup ? l("新規登録") : l("ログイン")}</UiText>
 
         {/* メール / パスワード */}
-        <TextInput
+        <UiTextInput kind="body"
           style={styles.input}
           placeholder={l("メールアドレス")}
           placeholderTextColor={COLOR.textSecondary}
@@ -158,7 +160,7 @@ export const AuthScreen: React.FC<Props> = ({ mode, onSwitchMode, onAuthenticate
           value={email}
           onChangeText={setEmail}
         />
-        <TextInput
+        <UiTextInput kind="body"
           style={styles.input}
           placeholder={l("パスワード")}
           placeholderTextColor={COLOR.textSecondary}
@@ -167,16 +169,16 @@ export const AuthScreen: React.FC<Props> = ({ mode, onSwitchMode, onAuthenticate
           onChangeText={setPassword}
         />
 
-        {error && <Text style={styles.error}>{error}</Text>}
+        {error && <UiText kind="sub" style={styles.error}>{error}</UiText>}
 
         <Pressable
           style={({ pressed }) => [styles.primaryBtn, (pressed || busy) && { opacity: 0.7 }]}
           onPress={handleSubmit}
           disabled={busy}
         >
-          <Text style={styles.primaryLabel}>
+          <UiText kind="button">
             {busy ? l("処理中…") : isSignup ? l("新規登録") : l("ログイン")}
-          </Text>
+          </UiText>
         </Pressable>
 
         {/* もう一方のモードへ切替（ログイン画面では「新規登録」ボタンをこの位置に） */}
@@ -188,15 +190,15 @@ export const AuthScreen: React.FC<Props> = ({ mode, onSwitchMode, onAuthenticate
           }}
           disabled={busy}
         >
-          <Text style={styles.secondaryLabel}>
+          <UiText kind="button">
             {isSignup ? l("ログインはこちら") : l("新規登録")}
-          </Text>
+          </UiText>
         </Pressable>
 
         {/* ソーシャル */}
         <View style={styles.divider}>
           <View style={styles.line} />
-          <Text style={styles.dividerText}>{l("または")}</Text>
+          <UiText kind="sub">{l("または")}</UiText>
           <View style={styles.line} />
         </View>
 
@@ -216,7 +218,7 @@ export const AuthScreen: React.FC<Props> = ({ mode, onSwitchMode, onAuthenticate
               setError('Google クライアントIDが未設定です（app.json の extra.googleAuth）')
             }
           >
-            <Text style={styles.socialLabel}>{l("Google で続ける")}</Text>
+            <UiText kind="button">{l("Google で続ける")}</UiText>
           </Pressable>
         )}
 
@@ -244,13 +246,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: SPACE.xs,
   },
-  // 正式な製品名は FluxRing（1語・F と R が大文字）。全大文字の字間を広げた組みから、字間を詰めた表記へ（2026-10-15）
-  brand: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 1.5, textAlign: 'center' },
+  brand: { alignItems: 'center' },
   title: {
-    color: COLOR.textPrimary,
-    fontSize: 24,
-    fontWeight: '700',
-    letterSpacing: 1,
     textAlign: 'center',
     marginBottom: SPACE.sm,
   },
@@ -260,11 +257,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACE.md,
     paddingVertical: 14,
-    color: COLOR.textPrimary,
-    fontSize: 15,
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
-  error: { color: COLOR.badge, fontSize: 13 },
+  error: { color: COLOR.badge },
   primaryBtn: {
     marginTop: SPACE.sm,
     paddingVertical: 16,
@@ -274,7 +269,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(96,206,224,0.08)',
     alignItems: 'center',
   },
-  primaryLabel: { color: COLOR.textPrimary, fontSize: 15, fontWeight: '600', letterSpacing: 1 },
   // 新規登録（副ボタン）: 主ボタンと区別しつつ確実に「押せるボタン」と分かる見た目
   secondaryBtn: {
     paddingVertical: 14,
@@ -284,10 +278,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(34,36,69,0.30)',
     alignItems: 'center',
   },
-  secondaryLabel: { color: COLOR.textPrimary, fontSize: 14, fontWeight: '600', letterSpacing: 0.8 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginVertical: SPACE.xs },
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: COLOR.border },
-  dividerText: { color: COLOR.textSecondary, fontSize: 12 },
   socialBtn: {
     paddingVertical: 14,
     borderRadius: RADIUS.lg,
@@ -295,7 +287,6 @@ const styles = StyleSheet.create({
     borderColor: COLOR.border,
     alignItems: 'center',
   },
-  socialLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.5 },
 });
 
 export default AuthScreen;

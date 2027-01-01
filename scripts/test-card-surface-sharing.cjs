@@ -7,7 +7,7 @@ Module._load=function(id,parent,isMain){if(id==='react-native')return {Platform:
  global.SkiaApi=require(path.join(base,'skia/web')).JsiSkApi(global.CanvasKit);
  const skia={...require(path.join(base,'skia')),...require(path.join(base,'renderer/components')),...require(path.join(base,'skia/types')),...require(path.join(base,'renderer/Offscreen')),Canvas:({children})=>React.createElement(React.Fragment,null,children)};
  const cache={};function load(file,source){if(!source&&cache[file])return cache[file];const e={};if(!source)cache[file]=e;
- const m=new Module(file);m.exports=e;m.require=id=>id==='react'?React:id==='react-native'?{Platform:{OS:'web',select:o=>o.default}}:id==='@shopify/react-native-skia'?skia:id==='./skiaFonts'?{japaneseFont:()=>null}:load(path.normalize(path.join(path.dirname(file),id+'.tsx')));
+ const m=new Module(file);m.exports=e;m.require=id=>id==='react'?React:id==='react-native'?{Platform:{OS:'web',select:o=>o.default}}:id==='@shopify/react-native-skia'?skia:id==='./skiaFonts'?{japaneseFont:()=>null,cardFont:()=>null}:load(path.normalize(path.join(path.dirname(file),id+'.tsx')));
  m._compile(ts.transpileModule(source??fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText,file);return m.exports;}
  const shared=load('lib/cardSurfaceImage.tsx').sharedCardSurfaceImage;
  const artwork=load('components/CardSurface.tsx').CardSurfaceArtwork;

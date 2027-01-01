@@ -19,7 +19,6 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
 import { LayerSlider } from '../components/LayerSlider';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import {
   DEFAULT_LAYOUT_ADJUST,
@@ -31,6 +30,8 @@ import { SubHeader } from './SettingsDetailScreens';
 import { useWindowDimensions } from 'react-native';
 import { CARD_ASPECT } from '../components/CardGL';
 import { homeCardWidth } from '../constants/design-tokens';
+import { UiText } from '../components/text/UiText';
+import { fonts } from '../components/text/AppText';
 
 const CARD_RANGE = 100;  // px。ホームのカード本体の可動範囲
 const ACTS_RANGE = 70;   // px。ホームの下部ボタン行の可動範囲
@@ -146,20 +147,20 @@ export const LayoutAdjustScreen: React.FC<Props> = ({ onBack }) => {
         showsVerticalScrollIndicator={false}
         stickyHeaderIndices={[1]}
       >
-        <Text style={styles.lead}>
+        <UiText kind="sub" style={styles.lead}>
           ホーム画面のカード・下部ボタン行と、ウィッシュリストの作品詳細
           （カードをタップした後の画面）にある★／試聴／購入するの行の縦位置を
           調整します。スライダーの位置は現在の位置を基準（中央）にしています。
-        </Text>
+        </UiText>
 
         {/* ミニプレビュー（スクロールしても上に残る。ホームの位置をスライダーに合わせて動かす） */}
         <View style={styles.previewWrap}>
           <HomePreview cfg={draft} screenW={screenW} screenH={screenH} />
-          <Text style={styles.previewNote}>ホーム画面のプレビュー（未保存の値を反映）</Text>
+          <UiText kind="sub" style={styles.previewNote}>ホーム画面のプレビュー（未保存の値を反映）</UiText>
         </View>
 
         {/* ホーム画面 */}
-        <Text style={styles.sectionTitle}>ホーム画面</Text>
+        <UiText kind="sectionTitle" style={styles.sectionTitle}>ホーム画面</UiText>
         <View style={styles.card}>
           <LayerSlider
             label="カードの縦位置"
@@ -180,7 +181,7 @@ export const LayoutAdjustScreen: React.FC<Props> = ({ onBack }) => {
         </View>
 
         {/* ウィッシュリスト（作品詳細） */}
-        <Text style={styles.sectionTitle}>ウィッシュリスト（作品詳細）</Text>
+        <UiText kind="sectionTitle" style={styles.sectionTitle}>ウィッシュリスト（作品詳細）</UiText>
         <View style={styles.card}>
           <LayerSlider
             label="★／試聴／購入するの行の縦位置"
@@ -193,7 +194,7 @@ export const LayoutAdjustScreen: React.FC<Props> = ({ onBack }) => {
         </View>
 
         {savedAt != null && (
-          <Text style={styles.savedNote}>保存しました。全端末の画面に反映されます。</Text>
+          <UiText kind="sub" style={styles.savedNote}>保存しました。全端末の画面に反映されます。</UiText>
         )}
 
         <Pressable
@@ -201,11 +202,11 @@ export const LayoutAdjustScreen: React.FC<Props> = ({ onBack }) => {
           onPress={handleSave}
           disabled={saving}
         >
-          <Text style={styles.primaryLabel}>{saving ? '保存中…' : '保存する'}</Text>
+          <UiText kind="button">{saving ? '保存中…' : '保存する'}</UiText>
         </Pressable>
 
         <Pressable style={({ pressed }) => [styles.resetBtn, pressed && { opacity: 0.7 }]} onPress={handleResetToBaseline}>
-          <Text style={styles.resetLabel}>基準の位置に戻す</Text>
+          <UiText kind="button" style={styles.resetLabel}>基準の位置に戻す</UiText>
         </Pressable>
       </ScrollView>
     </View>
@@ -216,12 +217,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLOR.bg },
   body: { paddingHorizontal: SPACE.lg, paddingBottom: 56, gap: SPACE.md },
   lead: {
-    color: COLOR.textSecondary,
-    fontSize: 13,
-    lineHeight: 21,
-    letterSpacing: 0.26,
     marginTop: 8,
-    fontFamily: JP_SERIF_FONT,
   },
   previewWrap: { alignItems: 'center', backgroundColor: COLOR.bg, paddingVertical: SPACE.sm },
   previewFrame: {
@@ -254,20 +250,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pvBuyText: { color: COLOR.textPrimary, fontSize: 8, letterSpacing: 0.5, fontFamily: JP_SERIF_FONT },
+  pvBuyText: { color: COLOR.textPrimary, fontSize: 8, letterSpacing: 0.5, fontFamily: fonts.sansMedium },
   previewNote: {
-    color: COLOR.textSecondary,
-    fontSize: 11,
     marginTop: 4,
-    letterSpacing: 0.2,
-    fontFamily: JP_SERIF_FONT,
   },
   sectionTitle: {
-    color: COLOR.textPrimary,
-    fontSize: 14,
-    letterSpacing: 0.28,
     marginTop: SPACE.sm,
-    fontFamily: JP_SERIF_FONT,
   },
   card: {
     borderWidth: 1,
@@ -279,10 +267,7 @@ const styles = StyleSheet.create({
   },
   savedNote: {
     color: COLOR.auraCyan,
-    fontSize: 12.5,
     textAlign: 'center',
-    letterSpacing: 0.26,
-    fontFamily: JP_SERIF_FONT,
   },
   primaryBtn: {
     paddingVertical: 15,
@@ -293,9 +278,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: SPACE.sm,
   },
-  primaryLabel: { color: COLOR.textPrimary, fontSize: 15, fontWeight: '600', letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
   resetBtn: { alignItems: 'center', paddingVertical: 12 },
-  resetLabel: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
+  resetLabel: { color: COLOR.textSecondary },
 });
 
 export default LayoutAdjustScreen;

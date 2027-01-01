@@ -24,10 +24,10 @@ import {
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { ArtworkCard } from '../components/ArtworkCard';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import { SubHeader } from './SettingsDetailScreens';
 import { groupBySeries, type Series } from '../lib/useSeries';
+import { UiText } from '../components/text/UiText';
 
 // SNSリンク1件（artists.snsLinks[].typeId を sns_type コレクションで解決したもの）
 export type ArtistSnsLink = {
@@ -126,11 +126,11 @@ export const ArtistScreen: React.FC<Props> = ({
                 )}
               </View>
               <View style={styles.artistRowText}>
-                <Text style={styles.artistRowName}>{a.name}</Text>
-                <Text style={styles.artistRowSub}>
-                  <Text style={styles.artistRowSubEn}>{a.nameEn}</Text>
-                  <Text style={styles.artistRowSubJa}> ／ {a.role}</Text>
-                </Text>
+                <UiText kind="body" style={styles.artistRowName}>{a.name}</UiText>
+                <UiText kind="sub">
+                  <Text>{a.nameEn}</Text>
+                  <Text> ／ {a.role}</Text>
+                </UiText>
               </View>
               <Text style={styles.chevron}>›</Text>
             </Pressable>
@@ -167,9 +167,9 @@ export const ArtistScreen: React.FC<Props> = ({
         </View>
         {/* 未購入でも曲名は出す（2026-09-25 代表指示。以前は「？？？」だった）。
             所有していないことはカード自体の暗さ（opacity 0.4）とシルエットで示す */}
-        <Text style={styles.gridTitle} numberOfLines={1}>
+        <UiText kind="songTitleList" style={styles.gridTitle} numberOfLines={1}>
           {t.title}
-        </Text>
+        </UiText>
       </Pressable>
     </Animated.View>
   );
@@ -187,8 +187,8 @@ export const ArtistScreen: React.FC<Props> = ({
                 <Image source={{ uri: selected.portraitUrl }} style={styles.avatarLgImg} />
               )}
             </View>
-            <Text style={styles.profileName}>{selected.name}</Text>
-            <Text style={styles.profileNameEn}>{selected.nameEn.toUpperCase()}</Text>
+            <UiText kind="screenTitle" style={styles.profileName}>{selected.name}</UiText>
+            <UiText kind="meta" style={styles.profileNameEn}>{selected.nameEn.toUpperCase()}</UiText>
             {selected.sns && selected.sns.length > 0 && (
               <View style={styles.snsRow}>
                 {selected.sns.map((link) => (
@@ -204,29 +204,29 @@ export const ArtistScreen: React.FC<Props> = ({
                 ))}
               </View>
             )}
-            <Text style={styles.profileBio}>{selected.bio}</Text>
+            <UiText kind="body" style={styles.profileBio}>{selected.bio}</UiText>
           </View>
         )}
         {selected && (
           <View style={styles.tracksGrid}>
-            <Text style={styles.tracksHeading} accessibilityRole="header">楽曲一覧</Text>
-            {tracks.length === 0 && <Text style={styles.emptyTracks}>楽曲はまだありません</Text>}
+            <UiText kind="sectionTitle" style={styles.tracksHeading} accessibilityRole="header">楽曲一覧</UiText>
+            {tracks.length === 0 && <UiText kind="sub">楽曲はまだありません</UiText>}
             {groups.map(({ series: s, tracks: list }) => (
               <View key={s.id} style={styles.seriesBlock}>
                 <View style={styles.seriesHead}>
                   <View style={styles.seriesText}>
-                    <Text style={styles.seriesLabel}>SERIES</Text>
-                    <Text style={styles.seriesName} numberOfLines={2}>{s.name}</Text>
-                    <Text style={styles.seriesCount}>{list.length} 曲</Text>
+                    <UiText kind="meta">SERIES</UiText>
+                    <UiText kind="sectionTitle" numberOfLines={2}>{s.name}</UiText>
+                    <UiText kind="sub">{list.length} 曲</UiText>
                   </View>
                 </View>
-                {s.description && <Text style={styles.seriesDesc}>{s.description}</Text>}
+                {s.description && <UiText kind="sub" style={styles.seriesDesc}>{s.description}</UiText>}
                 <View style={styles.gridRow}>{list.map(renderCard)}</View>
               </View>
             ))}
             {rest.length > 0 && (
               <View style={groups.length > 0 ? styles.seriesBlock : undefined}>
-                {groups.length > 0 && <Text style={styles.restLabel}>その他の作品</Text>}
+                {groups.length > 0 && <UiText kind="sub" style={styles.restLabel}>その他の作品</UiText>}
                 <View style={styles.gridRow}>{rest.map(renderCard)}</View>
               </View>
             )}
@@ -264,16 +264,8 @@ const styles = StyleSheet.create({
   avatarSmImg: { width: '100%', height: '100%' },
   artistRowText: { flex: 1, gap: 3 },
   artistRowName: {
-    color: COLOR.textPrimary,
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.3,
-    fontFamily: JP_SERIF_FONT,
   },
-  artistRowSub: { color: COLOR.textSecondary, fontSize: 12 },
   // nameEn（欧文）＋役職（和文）が同じ行に混在するため、TextをネストしてfontFamilyを分ける
-  artistRowSubEn: { fontFamily: NUM_FONT, letterSpacing: 0.24 },
-  artistRowSubJa: { fontFamily: JP_SERIF_FONT, letterSpacing: 0.24 },
 
   // profile
   profileBody: { paddingHorizontal: SPACE.xl, paddingBottom: 48, alignItems: 'center' },
@@ -302,48 +294,29 @@ const styles = StyleSheet.create({
   },
   snsIcon: { width: 26, height: 26 },
   profileName: {
-    color: COLOR.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: 0.44,
-    fontFamily: JP_SERIF_FONT,
   },
   // 欧文の大文字表記（selected.nameEn.toUpperCase()）
-  profileNameEn: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.24, marginTop: 4, fontFamily: NUM_FONT },
+  profileNameEn: { marginTop: 4 },
   profileBio: {
-    color: COLOR.textPrimary,
-    fontSize: 14,
-    lineHeight: 26,
-    letterSpacing: 0.28,
     marginTop: SPACE.lg,
     textAlign: 'left',
-    fontFamily: JP_SERIF_FONT,
   },
   // tracks
   pageBody: { paddingBottom: 40 },
   tracksGrid: { paddingHorizontal: SPACE.lg },
-  tracksHeading: { color: COLOR.textPrimary, fontSize: 18, marginBottom: SPACE.lg, fontFamily: JP_SERIF_FONT },
-  emptyTracks: { color: COLOR.textSecondary, fontSize: 14, fontFamily: JP_SERIF_FONT },
+  tracksHeading: { marginBottom: SPACE.lg },
   gridRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md },
   gridCell: { marginBottom: SPACE.md },
-  gridTitle: { color: COLOR.textPrimary, fontSize: 13, marginTop: SPACE.sm, letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
+  gridTitle: { marginTop: SPACE.sm },
 
   // シリーズ（アルバム）の見出し：名称＋曲数、その下に説明（アイコン／ジャケットは廃止）
   seriesBlock: { marginBottom: SPACE.xl },
   seriesHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, marginBottom: SPACE.md },
   seriesText: { flex: 1, gap: 4 },
-  seriesLabel: { color: COLOR.textSecondary, fontSize: 10, letterSpacing: 2, fontFamily: NUM_FONT },
-  seriesName: { color: COLOR.textPrimary, fontSize: 17, letterSpacing: 0.34, fontFamily: JP_SERIF_FONT },
-  seriesCount: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.24, fontFamily: JP_SERIF_FONT },
   seriesDesc: {
-    color: COLOR.textPrimary,
-    fontSize: 13,
-    lineHeight: 23,
-    letterSpacing: 0.26,
     marginBottom: SPACE.md,
-    fontFamily: JP_SERIF_FONT,
   },
-  restLabel: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.24, marginBottom: SPACE.md, fontFamily: JP_SERIF_FONT },
+  restLabel: { marginBottom: SPACE.md },
 });
 
 export default ArtistScreen;

@@ -17,8 +17,8 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
+
+
   Pressable,
   StyleSheet,
   StatusBar,
@@ -35,8 +35,8 @@ import { ArtworkCard } from '../components/ArtworkCard';
 import { LockIcon } from '../components/icons';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
-import { NUM_FONT } from '../constants/fonts';
 import { useTopInset } from '../lib/safeArea';
+import { UiText, UiTextInput } from '../components/text/UiText';
 
 export type VipCard = {
   id: string;
@@ -69,7 +69,7 @@ export const VipScreen: React.FC<Props> = ({ locked, cards = [], onSubmitCode })
           <View style={styles.lockBadge}>
             <LockIcon size={26} color={COLOR.auraCyan} />
           </View>
-          <Text style={styles.lockText}>VIP は成約者のみ解放されます</Text>
+          <UiText kind="body" style={styles.lockText}>VIP は成約者のみ解放されます</UiText>
           <View style={styles.lockRule} />
         </View>
       </View>
@@ -122,7 +122,7 @@ const VipUnlocked: React.FC<{ cards: VipCard[]; onSubmitCode?: (code: string) =>
       <StatusBar barStyle="light-content" backgroundColor={CR.deepest} />
       <CreditsBackdrop w={screenW} h={screenH} />
 
-      <Text style={[styles.vipHeading, { paddingTop: headingTop }]}>あなたの音</Text>
+      <UiText kind="screenTitle" style={[styles.vipHeading, { paddingTop: headingTop }]}>あなたの音</UiText>
 
       {/* カード（表↔裏） */}
       <View style={[styles.cardStage, { height: cardW * 1.5 + 40 }]}>
@@ -139,13 +139,13 @@ const VipUnlocked: React.FC<{ cards: VipCard[]; onSubmitCode?: (code: string) =>
             </Animated.View>
             {/* 裏（証明） */}
             <Animated.View style={[styles.cardFace, styles.cardBack, backStyle, { width: cardW, height: cardW * 1.5 }]}>
-              <Text style={styles.backSerialNo}>{card.serial?.replace(/\D/g, '') || '001'}</Text>
-              <Text style={styles.backEdition}>{card.edition ?? '1 OF 1'}</Text>
+              <UiText kind="screenTitle" style={styles.backSerialNo}>{card.serial?.replace(/\D/g, '') || '001'}</UiText>
+              <UiText kind="serial">{card.edition ?? '1 OF 1'}</UiText>
               <View style={styles.backRule} />
-              <Text style={styles.backField}>SERIAL  {card.serial ?? 'FR-0001'}</Text>
-              <Text style={styles.backField}>TRACK   {card.title}</Text>
-              <Text style={styles.backField}>ACQUIRED  {card.acquiredAt ?? '2026.06.21'}</Text>
-              <Text style={styles.backSign}>{card.signature ?? 'Naoki Oka'}</Text>
+              <UiText kind="meta" style={styles.backField}>SERIAL  {card.serial ?? 'FR-0001'}</UiText>
+              <UiText kind="meta" style={styles.backField}>TRACK   {card.title}</UiText>
+              <UiText kind="meta" style={styles.backField}>ACQUIRED  {card.acquiredAt ?? '2026.06.21'}</UiText>
+              <UiText kind="body" style={styles.backSign}>{card.signature ?? 'Naoki Oka'}</UiText>
             </Animated.View>
           </Pressable>
         ) : (
@@ -160,13 +160,14 @@ const VipUnlocked: React.FC<{ cards: VipCard[]; onSubmitCode?: (code: string) =>
       </View>
 
       {card?.hasPhysical && (
-        <Text style={styles.flipHint}>スワイプで裏返す（一点物の証明）</Text>
+        <UiText kind="sub" style={styles.flipHint}>スワイプで裏返す（一点物の証明）</UiText>
       )}
 
       {/* コード入力（物理カードのコード → VIP欄に永続格納） */}
       <View style={styles.codeBox}>
-        <Text style={styles.codeLabel}>音源コードを入力</Text>
-        <TextInput
+        <UiText kind="body">音源コードを入力</UiText>
+        <UiTextInput
+          kind="body"
           style={styles.codeInput}
           placeholder="- - - - - - - -"
           placeholderTextColor={COLOR.textSecondary}
@@ -175,14 +176,14 @@ const VipUnlocked: React.FC<{ cards: VipCard[]; onSubmitCode?: (code: string) =>
           value={code}
           onChangeText={setCode}
         />
-        <Text style={styles.codeHint}>物理カードに記載のコード</Text>
+        <UiText kind="sub">物理カードに記載のコード</UiText>
         <Pressable
           style={({ pressed }) => [styles.codeBtn, pressed && { opacity: 0.85 }]}
           onPress={() => onSubmitCode?.(code)}
         >
-          <Text style={styles.codeBtnLabel}>登録する</Text>
+          <UiText kind="button" style={styles.codeBtnLabel}>登録する</UiText>
         </Pressable>
-        <Text style={styles.codeNote}>一度入力すると VIP 欄に永続格納（コードは一度きり）</Text>
+        <UiText kind="sub" style={styles.codeNote}>一度入力すると VIP 欄に永続格納（コードは一度きり）</UiText>
       </View>
     </View>
   );
@@ -203,15 +204,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lockText: { color: COLOR.textSecondary, fontSize: 14, letterSpacing: 0.5, textAlign: 'center' },
+  lockText: { textAlign: 'center' },
   lockRule: { width: 120, height: StyleSheet.hairlineWidth, backgroundColor: COLOR.border, marginTop: SPACE.sm },
 
   // unlocked
   vipHeading: {
-    color: COLOR.textPrimary,
-    fontSize: 18,
-    fontWeight: '600',
-    letterSpacing: 1,
     // 既定値。実機では SafeArea の top を加味して JSX 側で上書き
     paddingTop: 60,
     paddingHorizontal: SPACE.lg,
@@ -228,16 +225,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // シリアル番号・エディション・各フィールド＝数字表記
-  backSerialNo: { color: COLOR.auraCyan, fontSize: 36, fontWeight: '700', letterSpacing: 2, marginTop: 8, fontFamily: NUM_FONT },
-  backEdition: { color: COLOR.textSecondary, fontSize: 11, letterSpacing: 2, fontFamily: NUM_FONT },
+  backSerialNo: { color: COLOR.auraCyan, marginTop: 8 },
   backRule: { height: StyleSheet.hairlineWidth, backgroundColor: COLOR.border, marginVertical: SPACE.md },
-  backField: { color: COLOR.textSecondary, fontSize: 11, letterSpacing: 0.5, marginVertical: 2, fontFamily: NUM_FONT },
-  backSign: { color: COLOR.textPrimary, fontSize: 15, fontStyle: 'italic', marginTop: SPACE.md },
-  flipHint: { color: COLOR.textSecondary, fontSize: 12, textAlign: 'center', marginTop: SPACE.md },
+  backField: { marginVertical: 2 },
+  backSign: { marginTop: SPACE.md },
+  flipHint: { textAlign: 'center', marginTop: SPACE.md },
 
   // code
   codeBox: { marginTop: SPACE.lg, paddingHorizontal: SPACE.xl, alignItems: 'center', gap: SPACE.sm },
-  codeLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.5 },
   codeInput: {
     width: '100%',
     borderWidth: 1,
@@ -245,13 +240,9 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     paddingVertical: 14,
     paddingHorizontal: SPACE.md,
-    color: COLOR.textPrimary,
-    fontSize: 18,
-    letterSpacing: 4,
     textAlign: 'center',
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
-  codeHint: { color: COLOR.textSecondary, fontSize: 12 },
   codeBtn: {
     width: '100%',
     paddingVertical: 14,
@@ -262,8 +253,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: SPACE.xs,
   },
-  codeBtnLabel: { color: COLOR.auraCyan, fontSize: 15, fontWeight: '600', letterSpacing: 1 },
-  codeNote: { color: COLOR.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 4 },
+  codeBtnLabel: { color: COLOR.auraCyan },
+  codeNote: { textAlign: 'center', marginTop: 4 },
 });
 
 export default VipScreen;

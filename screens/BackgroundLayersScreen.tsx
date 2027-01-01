@@ -15,7 +15,7 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
+
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,7 +29,6 @@ import { setOrbitPreview, useOrbitPreview } from '../lib/homeOrbitPreview';
 import { StarSeal } from '../components/StarSeal';
 import { LayerSlider } from '../components/LayerSlider';
 import { COLOR, SPACE, RADIUS, homeCardWidth } from '../constants/design-tokens';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import {
   DEFAULT_BACKGROUND_LAYERS,
@@ -39,6 +38,7 @@ import {
   type LayerAdjust,
 } from '../lib/backgroundLayers';
 import { SubHeader } from './SettingsDetailScreens';
+import { UiText } from '../components/text/UiText';
 
 const OFFSET_RANGE = 120; // px。±この範囲でずらせる
 const SCALE_MIN = 0.5;
@@ -107,9 +107,9 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
       <CreditsBackdrop w={screenW} h={screenH} />
       <SubHeader title="背景レイヤー調整" onBack={onBack} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.lead}>
+        <UiText kind="sub" style={styles.lead}>
           ホームの背景を見比べられます。星雲のゆらぎの設定は、この端末だけに保存されます。
-        </Text>
+        </UiText>
 
         {/* 背景の見比べ（この端末だけ。保存ボタンは不要でその場で切り替わる） */}
         <View style={styles.modeRow}>
@@ -121,41 +121,41 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
               accessibilityRole="button"
               accessibilityState={{ selected: backdropMode === m }}
             >
-              <Text style={[styles.modeLabel, backdropMode === m && styles.modeLabelOn]}>
+              <UiText kind="sub" style={[styles.modeLabel, backdropMode === m && styles.modeLabelOn]}>
                 {m === 'video' ? '新しい背景' : m === 'nebula' ? '帯の星雲' : m === 'clouds' ? 'これまでの星雲' : '以前の星空'}
-              </Text>
+              </UiText>
             </Pressable>
           ))}
         </View>
         {backdropMode === 'video' && (
-          <Text style={styles.modeNote}>
+          <UiText kind="sub" style={styles.modeNote}>
             新しい背景は、位置・大きさ・ゆらぎを変えられません（素材に合わせて固定しています）。
-          </Text>
+          </UiText>
         )}
         {backdropMode === 'image' && (
-          <Text style={styles.modeNote}>
+          <UiText kind="sub" style={styles.modeNote}>
             画像のあいだ、星雲のスライダーは効きません（星の明滅と調律陣はそのままです）。この切り替えはこの端末だけです。
-          </Text>
+          </UiText>
         )}
 
         {(backdropMode === 'orbit' || backdropMode === 'nebula' || backdropMode === 'clouds') && <>
-          <Text style={styles.sectionTitle}>星雲のゆらぎの深さ</Text>
+          <UiText kind="sectionTitle" style={styles.sectionTitle}>星雲のゆらぎの深さ</UiText>
           <View style={styles.modeRow}>
             {[{ value: .6, label: '控えめ' }, { value: 1, label: '標準' }, { value: 1.4, label: 'はっきり' }].map(option => (
               <Pressable key={option.value} accessibilityRole="button"
                 accessibilityState={{ selected: orbit.strength === option.value }}
                 onPress={() => setOrbitPreview({ strength: option.value })}
                 style={[styles.modeBtn, orbit.strength === option.value && styles.modeBtnOn]}>
-                <Text style={styles.modeLabel}>{option.label}</Text>
+                <UiText kind="sub" style={styles.modeLabel}>{option.label}</UiText>
               </Pressable>
             ))}
           </View>
           <Pressable style={styles.primaryBtn} accessibilityRole="switch"
             accessibilityState={{ checked: orbit.moving }}
             onPress={() => setOrbitPreview({ moving: !orbit.moving })}>
-            <Text style={styles.primaryLabel}>{orbit.moving ? 'ゆらぎ：ON' : 'ゆらぎ：停止'}</Text>
+            <UiText kind="button">{orbit.moving ? 'ゆらぎ：ON' : 'ゆらぎ：停止'}</UiText>
           </Pressable>
-          <Text style={styles.modeNote}>戻るとHOMEで確認できます。ゆらぎを停止すると星雲の濃淡変化・星の流れが止まります。OSの「アニメーションを無効化」でも静止します。</Text>
+          <UiText kind="sub" style={styles.modeNote}>戻るとHOMEで確認できます。ゆらぎを停止すると星雲の濃淡変化・星の流れが止まります。OSの「アニメーションを無効化」でも静止します。</UiText>
         </>}
 
         {backdropMode !== 'video' && backdropMode !== 'orbit' && backdropMode !== 'nebula' && backdropMode !== 'clouds' && <>
@@ -182,7 +182,7 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
         </View>
 
         {/* 星雲 */}
-        <Text style={styles.sectionTitle}>星雲（天の川）</Text>
+        <UiText kind="sectionTitle" style={styles.sectionTitle}>星雲（天の川）</UiText>
         <View style={styles.card}>
           <LayerSlider
             label="横位置"
@@ -211,7 +211,7 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
         </View>
 
         {/* 魔法陣（調律陣） */}
-        <Text style={styles.sectionTitle}>魔法陣（調律陣）</Text>
+        <UiText kind="sectionTitle" style={styles.sectionTitle}>魔法陣（調律陣）</UiText>
         <View style={styles.card}>
           <LayerSlider
             label="横位置"
@@ -239,18 +239,18 @@ export const BackgroundLayersScreen: React.FC<Props> = ({ onBack }) => {
           />
         </View>
 
-        {savedAt != null && <Text style={styles.savedNote}>保存しました。全端末のホーム画面に反映されます。</Text>}
+        {savedAt != null && <UiText kind="sub" style={styles.savedNote}>保存しました。全端末のホーム画面に反映されます。</UiText>}
 
         <Pressable
           style={({ pressed }) => [styles.primaryBtn, (pressed || saving) && { opacity: 0.7 }]}
           onPress={handleSave}
           disabled={saving}
         >
-          <Text style={styles.primaryLabel}>{saving ? '保存中…' : '保存する'}</Text>
+          <UiText kind="button">{saving ? '保存中…' : '保存する'}</UiText>
         </Pressable>
 
         <Pressable style={({ pressed }) => [styles.resetBtn, pressed && { opacity: 0.7 }]} onPress={handleResetToBaseline}>
-          <Text style={styles.resetLabel}>基準の位置・大きさに戻す</Text>
+          <UiText kind="button" style={styles.resetLabel}>基準の位置・大きさに戻す</UiText>
         </Pressable>
         </>}
       </ScrollView>
@@ -262,12 +262,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLOR.bg },
   body: { paddingHorizontal: SPACE.lg, paddingBottom: 56, gap: SPACE.md },
   lead: {
-    color: COLOR.textSecondary,
-    fontSize: 13,
-    lineHeight: 21,
-    letterSpacing: 0.26,
     marginTop: 8,
-    fontFamily: JP_SERIF_FONT,
   },
   modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm, marginTop: SPACE.sm },
   modeBtn: {
@@ -279,14 +274,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modeBtnOn: { borderColor: COLOR.auraCyan, backgroundColor: 'rgba(96,206,224,0.10)' },
-  modeLabel: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
+  modeLabel: {},
   modeLabelOn: { color: COLOR.textPrimary },
   modeNote: {
-    color: COLOR.textSecondary,
-    fontSize: 11.5,
-    lineHeight: 18,
-    letterSpacing: 0.2,
-    fontFamily: JP_SERIF_FONT,
   },
   previewFrame: {
     alignSelf: 'center',
@@ -298,11 +288,7 @@ const styles = StyleSheet.create({
     marginVertical: SPACE.sm,
   },
   sectionTitle: {
-    color: COLOR.textPrimary,
-    fontSize: 14,
-    letterSpacing: 0.28,
     marginTop: SPACE.sm,
-    fontFamily: JP_SERIF_FONT,
   },
   card: {
     borderWidth: 1,
@@ -314,10 +300,7 @@ const styles = StyleSheet.create({
   },
   savedNote: {
     color: COLOR.auraCyan,
-    fontSize: 12.5,
     textAlign: 'center',
-    letterSpacing: 0.26,
-    fontFamily: JP_SERIF_FONT,
   },
   primaryBtn: {
     paddingVertical: 15,
@@ -328,9 +311,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: SPACE.sm,
   },
-  primaryLabel: { color: COLOR.textPrimary, fontSize: 15, fontWeight: '600', letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
   resetBtn: { alignItems: 'center', paddingVertical: 12 },
-  resetLabel: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
+  resetLabel: { color: COLOR.textSecondary },
 });
 
 export default BackgroundLayersScreen;

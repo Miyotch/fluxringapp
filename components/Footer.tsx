@@ -20,6 +20,7 @@ import { LockIcon } from './icons';
 import { TabTopIndicator } from './TabGlow';
 import FooterIcon, { type FooterIconName } from './footerIcon/src/FooterIcon';
 import { useIsWideTablet } from '../lib/responsive';
+import { UiText } from './text/UiText';
 
 export type TabKey = 'home' | 'collection' | 'vip' | 'media' | 'settings';
 
@@ -43,6 +44,9 @@ const TAB_HIT_SLOP =
   Platform.OS === 'ios'
     ? { top: 6, bottom: 0, left: 0, right: 0 }
     : { top: 8, bottom: 8, left: 8, right: 8 };
+
+/** 選んでいるタブの字の色（フォント対応リスト第2版）。選んでいない色は kind="tab" の決まり */
+const TAB_ON = '#5FCFE0';
 
 type FooterProps = {
   active: TabKey;
@@ -134,13 +138,9 @@ export const Footer: React.FC<FooterProps> = ({
                   同じ COLOR.badge。既読になれば消える。 */}
               {tab.key === 'media' && mediaUnread && <View style={styles.unreadBadge} />}
             </Animated.View>
-            <Text
-              style={[styles.label, { color: tint }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
+            <UiText kind="tab" color={isActive ? TAB_ON : undefined} adjustsFontSizeToFit>
               {t(tab.labelKey)}
-            </Text>
+            </UiText>
           </Pressable>
         );
       })}
@@ -210,12 +210,6 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 3.5,
     backgroundColor: COLOR.badge,
-  },
-  // .tb: 4 タブになって幅に余裕ができたので 9px → 10px（2026-10-14）。字間 .12em はそのまま
-  label: {
-    fontSize: 9.5,
-    fontWeight: '400',
-    letterSpacing: 0.6,
   },
 });
 

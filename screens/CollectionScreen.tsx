@@ -30,7 +30,7 @@ import {
   StatusBar,
   PanResponder,
   ScrollView,
-  TextInput,
+
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
@@ -58,7 +58,6 @@ import { useAudioPlayer } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { previewUrl as r2PreviewUrl } from '../lib/r2';
 import { useLayoutAdjustConfig } from '../lib/layoutAdjust';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import type { PurchaseController } from '../lib/usePurchaseFlow';
 import type { PlaylistsController } from '../lib/usePlaylists';
 import { MyPlaylists, ALL_OWNED, type PlaylistItem } from '../components/MyPlaylists';
@@ -72,6 +71,8 @@ import { FavBead, BEAD_HIT } from '../components/FavBead';
 import { EqBars } from '../components/EqBars';
 import { usePlaybackOptional } from '../lib/playback';
 import { NIGHT } from '../components/CreditsBackdrop';
+import { UiTextInput, UiText, lineOf } from '../components/text/UiText';
+import { useIsTablet } from '../components/text/AppText';
 
 export type CollectionItem = {
   id: string;
@@ -190,9 +191,11 @@ const PAD_X = 22;               // padding 左右
 const PAD_TOP = 24;             // padding 上
 const PAD_BOTTOM = 78;          // padding 下（フッター潜り）
 // 作品詳細でカードの下に並ぶ塊の高さ。styles の workInfo〜workShelf の内訳と揃える
-//   カードとの間 20 ＋ 番号 16 ＋ 6 ＋ 曲名 28 ＋ 20 ＋ ボタン 40 ＋ 12 ＋ 一行 16
+//   カードとの間 20 ＋ 番号 ＋ 6 ＋ 曲名 ＋ 20 ＋ ボタン 40 ＋ 12 ＋ 一行
 const WORK_INFO_GAP = 20;
-const WORK_INFO_H = WORK_INFO_GAP + 16 + 6 + 28 + 20 + 40 + 12 + 16;
+const workInfoHeight = (isTablet: boolean, fontScale: number) =>
+  WORK_INFO_GAP + lineOf('serial', isTablet, fontScale) + 6 + lineOf('songTitle', isTablet, fontScale)
+  + 20 + 40 + 12 + lineOf('meta', isTablet, fontScale);
 const TILE_RADIUS = 10;         // .deck-slot border-radius
 const FRAME_INSET = 1.6;        // .deck-card::before inset:-1.6px
 const FRAME_RADIUS = 11.6;      // 10 + 1.6 の同心値（固定11pxは禁止）
@@ -323,7 +326,8 @@ export const CollectionScreen: React.FC<Props> = ({
   // 運営調整（設定→ボタン位置調整のスライダー）。既定値(0)では今の位置の
   // まま変わらない。
   const layoutAdjust = useLayoutAdjustConfig();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH, fontScale } = useWindowDimensions();
+  const isTabletText = useIsTablet();
   // 既定タブはマイプレイリスト（2026-09-24。以前は連作の全体像を先に見せる「すべて」）。
   const [seg, setSeg] = useState<Segment>('pl');
   // プレイリストのタブで出しているリストの id（消えていたら先頭のリスト）
@@ -504,7 +508,7 @@ export const CollectionScreen: React.FC<Props> = ({
   // ほうを縮めて収める。縦横比は PlayerScreen と同じ CARD_ASPECT（以前は 1.5 で、
   // 同じカードが開く場所によって少し寸詰まりに見えていた）。
   const [cardArea, setCardArea] = useState({ w: 0, h: 0 });
-  const workFitW = cardArea.h > 0 ? (cardArea.h - WORK_INFO_H - 16) / CARD_ASPECT : Infinity;
+  const workFitW = cardArea.h > 0 ? (cardArea.h - workInfoHeight(isTabletText, fontScale) - 16) / CARD_ASPECT : Infinity;
   const workCardW = Math.floor(Math.max(120, Math.min(screenW - 96, 240, workFitW)));
   const workCardH = Math.round(workCardW * CARD_ASPECT);
   // 着地の見かけ倍率。以前は PlayerScreen のベールと同じ 1/1.08 に縮めていたが、
@@ -779,25 +783,17 @@ export const CollectionScreen: React.FC<Props> = ({
         >
           <MetalTile uri={slot.item.artworkUrl} w={colW} h={colH} />
           {/* 所有タイルの番号: 上6px・opacity.65 */}
-          <Text style={styles.filledNum}>{slot.no}</Text>
+          <UiText kind="serial" style={styles.filledNum}>{slot.no}</UiText>
         </Pressable>
       ) : (
         // マイコレの空枠は常に番号だけの「空」表示にする（Coming Soon の
         // 特別扱いはしない。連作の実体数は「すべて」タブ側の判断材料）。
         <View style={[styles.emptySlot, { width: colW, height: colH }]}>
-          <Text style={styles.slotNum}>{slot.no}</Text>
+          <UiText kind="serial" style={styles.slotNum}>{slot.no}</UiText>
         </View>
       )}
     </Animated.View>
   );
-
-  // 枠の通し番号。serialNo（'No. 003'）があれば数字だけ取り出し、無ければ並び順。
-  // マイコレの空枠と同じ2桁の字組に揃えて、同じ番号軸で読めるようにする。
-  const slotNo = (item: CollectionItem, index: number) => {
-    const digits = item.serialNo?.replace(/[^0-9]/g, '');
-    return (digits && digits.replace(/^0+(?=\d)/, '').padStart(2, '0')) ||
-      String(index + 1).padStart(2, '0');
-  };
 
   // ── 「すべて」はシリーズごとの区切り（2026-10-19 岡さん案「FR シリーズ選択」） ──
   // 最初の 1 曲からシリーズに入れる運用になったので、板を 21 枠の盤ではなくシリーズの
@@ -885,7 +881,7 @@ export const CollectionScreen: React.FC<Props> = ({
   //   CSS フィルタは無いので、黒地の上に opacity .52 で重ねて brightness だけ
   //   合わせている（彩度は落としていない）。グリッド全枠に ColorMatrix を敷くと
   //   スクロールが重くなるため、ここは明度合わせに留める。
-  const renderBoardSlot = (item: CollectionItem, no: string, index: number) => {
+  const renderBoardSlot = (item: CollectionItem, index: number) => {
     const state = slotState(item.id);
     return (
       <Animated.View
@@ -898,13 +894,13 @@ export const CollectionScreen: React.FC<Props> = ({
             if (el) detailRefs.current.set(`all-${item.id}`, el);
             else detailRefs.current.delete(`all-${item.id}`);
           }}
+          // 絵の上に番号は出さない（2027-01-02）。読み上げには曲名を渡す
+          accessibilityRole="button"
+          accessibilityLabel={item.title}
           onPress={() => openDetail(item.id, `all-${item.id}`)}
         >
           {state === 'own' ? (
-            <>
-              <MetalTile uri={item.artworkUrl} w={colW} h={colH} />
-              <Text style={styles.filledNum}>{no}</Text>
-            </>
+            <MetalTile uri={item.artworkUrl} w={colW} h={colH} />
           ) : (
             // 未所有（ウィッシュリスト登録の有無を問わず）は、実体のある作品なので
             // 番号だけの空枠ではなくアートを薄暗く（opacity .52）表示する。
@@ -919,11 +915,6 @@ export const CollectionScreen: React.FC<Props> = ({
                 style={[styles.boardWishEdge, state !== 'wish' && styles.boardDimEdge]}
                 pointerEvents="none"
               />
-              <Text
-                style={[styles.filledNum, state === 'wish' ? styles.boardWishNum : styles.boardDimNum]}
-              >
-                {no}
-              </Text>
               {state === 'wish' && (
                 <View style={styles.boardWishStar} pointerEvents="none">
                   <StarIcon size={13} filled />
@@ -970,9 +961,9 @@ export const CollectionScreen: React.FC<Props> = ({
 
         {/* 通し番号。マイコレの空枠・所有枠と同じ字組で、連作の同じ軸に載せる */}
         {!!item.serialNo && (
-          <Text style={styles.wishSerial} numberOfLines={1}>
+          <UiText kind="serial" style={styles.wishSerial} numberOfLines={1}>
             {item.serialNo}
-          </Text>
+          </UiText>
         )}
 
         {/* ★（塗り）＝ウィッシュリストから外す。ホームまで戻らずここで畳めるように */}
@@ -999,7 +990,7 @@ export const CollectionScreen: React.FC<Props> = ({
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill="url(#wgo)" />
           </Svg>
-          <Text style={styles.wishName} numberOfLines={1}>{item.title}</Text>
+          <UiText kind="songTitleList" numberOfLines={1}>{item.title}</UiText>
         </View>
       </Pressable>
 
@@ -1016,9 +1007,9 @@ export const CollectionScreen: React.FC<Props> = ({
           ]}
           onPress={() => togglePreview(item)}
         >
-          <Text style={styles.wishBtnLabel} numberOfLines={1}>
+          <UiText kind="button" style={styles.wishBtnLabel} numberOfLines={1}>
             {previewingId === item.id ? t('collection.previewStop') : t('collection.preview')}
-          </Text>
+          </UiText>
         </Pressable>
         <Pressable
           style={({ pressed }) => [
@@ -1033,9 +1024,9 @@ export const CollectionScreen: React.FC<Props> = ({
             setPurchaseTarget(item);
           }}
         >
-          <Text style={[styles.wishBtnLabel, styles.wishBuyLabel]} numberOfLines={1}>
+          <UiText kind="button" style={[styles.wishBtnLabel, styles.wishBuyLabel]} numberOfLines={1}>
             {t('collection.buy')}
-          </Text>
+          </UiText>
         </Pressable>
       </View>
     </Animated.View>
@@ -1056,13 +1047,13 @@ export const CollectionScreen: React.FC<Props> = ({
           accessibilityRole="button"
           accessibilityLabel={t('playlist.switch')}
         >
-          <Text style={styles.listSwitchText}>{t('collection.wishlist')}</Text>
+          <UiText kind="screenTitle">{t('collection.wishlist')}</UiText>
           <Text style={styles.listSwitchChevron}>▾</Text>
         </Pressable>
       )}
       {movedNote ? (
         <View style={styles.wishHeader}>
-          <Text style={styles.wishMoved}>{movedNote}</Text>
+          <UiText kind="sub" style={styles.wishMoved}>{movedNote}</UiText>
         </View>
       ) : null}
     </>
@@ -1077,9 +1068,9 @@ export const CollectionScreen: React.FC<Props> = ({
           作品詳細が開いている間は消す。見出し「コレクション」と詳細の「戻る」は
           ほぼ同じ高さに出るので、幕越しに重なって読めなくなるため。
           アンマウントせず opacity で消すのは、後ろの盤がガタつかないように。 */}
-      <Text style={[styles.skh, { paddingTop: titleTop }, !!detail && styles.hiddenWhileWork]}>
+      <UiText kind="screenTitle" style={[styles.skh, { paddingTop: titleTop }, !!detail && styles.hiddenWhileWork]}>
         {t('collection.title')}
-      </Text>
+      </UiText>
 
       {/* タブ（.col-tabs: 左右22px / 下線 rgba(96,206,224,.15)） */}
       <View
@@ -1109,10 +1100,10 @@ export const CollectionScreen: React.FC<Props> = ({
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
             >
-              <Text style={[styles.colTabText, on && styles.colTabTextOn]} numberOfLines={1}>
+              <UiText kind="button" style={[styles.colTabText, on && styles.colTabTextOn]} numberOfLines={1}>
                 {label}
                 {count > 0 ? ` ${count}` : ''}
-              </Text>
+              </UiText>
               {on && <View style={styles.colTabUnderline} />}
             </Pressable>
           );
@@ -1132,7 +1123,7 @@ export const CollectionScreen: React.FC<Props> = ({
             keyboardShouldPersistTaps="handled"
             renderItem={({ item: row, index }) => (
               <View style={styles.allRow}>
-                {row.cells.map((c, j) => renderBoardSlot(c, slotNo(c, 0), index * COLS + j))}
+                {row.cells.map((c, j) => renderBoardSlot(c, index * COLS + j))}
               </View>
             )}
             renderSectionHeader={({ section }) => {
@@ -1147,11 +1138,11 @@ export const CollectionScreen: React.FC<Props> = ({
                 >
                   <View style={styles.secHeadName}>
                     <Text style={[styles.secChevron, !section.open && styles.secChevronClosed]}>▾</Text>
-                    <Text style={styles.secName} numberOfLines={1}>{section.name}</Text>
+                    <UiText kind="sectionTitle" style={styles.secName} numberOfLines={1}>{section.name}</UiText>
                   </View>
-                  <Text style={[styles.secCount, full && styles.secCountFull]}>
+                  <UiText kind="sub" style={[styles.secCount, full && styles.secCountFull]}>
                     {`${section.owned} / ${section.total}`}
-                  </Text>
+                  </UiText>
                 </Pressable>
               );
             }}
@@ -1161,7 +1152,7 @@ export const CollectionScreen: React.FC<Props> = ({
               <View style={[styles.filterWrap, styles.allFilter]}>
                 <View style={styles.searchBox}>
                   <Text style={styles.searchMark}>⌕</Text>
-                  <TextInput
+                  <UiTextInput kind="body"
                     value={allQuery}
                     onChangeText={setAllQuery}
                     placeholder={t('collection.searchTitle')}
@@ -1191,16 +1182,16 @@ export const CollectionScreen: React.FC<Props> = ({
                     accessibilityHint={t('collection.seriesTitle')}
                   >
                     <View style={styles.seriesPickName}>
-                      <Text style={styles.seriesPickText} numberOfLines={1}>
+                      <UiText kind="body" style={styles.seriesPickText} numberOfLines={1}>
                         {pickedGroup ? pickedGroup.name : t('collection.allSeries')}
-                      </Text>
+                      </UiText>
                       <Text style={styles.seriesPickChevron}>▾</Text>
                     </View>
-                    <Text style={styles.seriesPickCount}>
+                    <UiText kind="sub">
                       {pickedGroup
                         ? `${pickedGroup.owned} / ${pickedGroup.total}`
                         : t('collection.seriesCount', { n: namedSeriesCount })}
-                    </Text>
+                    </UiText>
                   </Pressable>
                 )}
               </View>
@@ -1208,7 +1199,7 @@ export const CollectionScreen: React.FC<Props> = ({
             ListEmptyComponent={
               filtering ? (
                 <View style={styles.noMatch}>
-                  <Text style={styles.noMatchText}>{t('collection.noMatch')}</Text>
+                  <UiText kind="sub">{t('collection.noMatch')}</UiText>
                   <Pressable
                     onPress={() => {
                       setAllQuery('');
@@ -1216,7 +1207,7 @@ export const CollectionScreen: React.FC<Props> = ({
                     }}
                     accessibilityRole="button"
                   >
-                    <Text style={styles.noMatchClear}>{t('collection.clearFilter')}</Text>
+                    <UiText kind="button" style={styles.noMatchClear}>{t('collection.clearFilter')}</UiText>
                   </Pressable>
                 </View>
               ) : null
@@ -1265,8 +1256,8 @@ export const CollectionScreen: React.FC<Props> = ({
           ) : (
             // まだプレイリストが 1 つも無い
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>{t('playlist.noListsTitle')}</Text>
-              <Text style={styles.emptyBody}>{t('playlist.noListsBody')}</Text>
+              <UiText kind="sectionTitle" style={styles.emptyTitle}>{t('playlist.noListsTitle')}</UiText>
+              <UiText kind="sub" style={styles.emptyBody}>{t('playlist.noListsBody')}</UiText>
               <Pressable
                 style={({ pressed }) => [styles.discoverBtn, pressed && { opacity: 0.8 }]}
                 onPress={() => {
@@ -1274,7 +1265,7 @@ export const CollectionScreen: React.FC<Props> = ({
                   setEditorFor('new');
                 }}
               >
-                <Text style={styles.discoverLabel}>{`＋ ${t('playlist.new')}`}</Text>
+                <UiText kind="button">{`＋ ${t('playlist.new')}`}</UiText>
               </Pressable>
             </View>
           )
@@ -1291,13 +1282,13 @@ export const CollectionScreen: React.FC<Props> = ({
           />
         ) : wishlist.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{t('collection.emptyTitle')}</Text>
-            <Text style={styles.emptyBody}>{t('collection.emptyBody')}</Text>
+            <UiText kind="sectionTitle" style={styles.emptyTitle}>{t('collection.emptyTitle')}</UiText>
+            <UiText kind="sub" style={styles.emptyBody}>{t('collection.emptyBody')}</UiText>
             <Pressable
               style={({ pressed }) => [styles.discoverBtn, pressed && { opacity: 0.8 }]}
               onPress={onDiscover}
             >
-              <Text style={styles.discoverLabel}>{t('collection.discover')}</Text>
+              <UiText kind="button">{t('collection.discover')}</UiText>
             </Pressable>
           </View>
         ) : (
@@ -1327,8 +1318,8 @@ export const CollectionScreen: React.FC<Props> = ({
         <View style={[styles.seriesSheet, { maxHeight: screenH * 0.72 }]}>
           <View style={styles.sheetGrab} />
           <View style={styles.sheetHead}>
-            <Text style={styles.sheetTitle}>{t('collection.seriesTitle')}</Text>
-            <Text style={styles.sheetCount}>{t('collection.seriesCount', { n: namedSeriesCount })}</Text>
+            <UiText kind="sectionTitle">{t('collection.seriesTitle')}</UiText>
+            <UiText kind="sub">{t('collection.seriesCount', { n: namedSeriesCount })}</UiText>
           </View>
           <View style={styles.sortRow}>
             {SERIES_SORTS.map((m) => (
@@ -1339,9 +1330,9 @@ export const CollectionScreen: React.FC<Props> = ({
                 accessibilityRole="button"
                 accessibilityState={{ selected: seriesSort === m }}
               >
-                <Text style={[styles.sortChipText, seriesSort === m && styles.sortChipTextOn]}>
+                <UiText kind="button" style={[styles.sortChipText, seriesSort === m && styles.sortChipTextOn]}>
                   {t(`collection.sort.${m}`)}
-                </Text>
+                </UiText>
               </Pressable>
             ))}
           </View>
@@ -1362,12 +1353,12 @@ export const CollectionScreen: React.FC<Props> = ({
                     accessibilityState={{ selected: on }}
                   >
                     <View style={[styles.sheetDot, on && styles.sheetDotOn]} />
-                    <Text style={[styles.sheetName, on && styles.sheetNameOn]} numberOfLines={1}>
+                    <UiText kind="body" style={[styles.sheetName, on && styles.sheetNameOn]} numberOfLines={1}>
                       {g ? g.name : t('collection.allSeries')}
-                    </Text>
-                    <Text style={[styles.sheetRowCount, full && styles.secCountFull]}>
+                    </UiText>
+                    <UiText kind="sub" style={[styles.sheetRowCount, full && styles.secCountFull]}>
                       {g ? `${g.owned} / ${g.total}` : t('collection.cardsCount', { n: works.length })}
-                    </Text>
+                    </UiText>
                   </Pressable>
                   {i === 0 && <View style={styles.sheetSep} />}
                 </React.Fragment>
@@ -1465,7 +1456,7 @@ export const CollectionScreen: React.FC<Props> = ({
 
           <View style={styles.workTop}>
             <Pressable hitSlop={10} onPress={closeDetail}>
-              <Text style={styles.workBackLabel}>{`‹ ${t('collection.back')}`}</Text>
+              <UiText kind="button" style={styles.workBackLabel}>{`‹ ${t('collection.back')}`}</UiText>
             </Pressable>
             {/* 右上の EQ＝試聴のオン・オフ（HOME の右上と同じ）。未購入の曲だけ */}
             {!detailOwned && detailHasPreview && (
@@ -1546,10 +1537,10 @@ export const CollectionScreen: React.FC<Props> = ({
 
                 {/* 番号と曲名。裏返すと消える（裏面が重なるため。HOME の曲名と同じ） */}
                 <Animated.View style={[styles.workInfo, workInfoFade]} pointerEvents="none">
-                  <Text style={styles.workNo} numberOfLines={1}>
+                  <UiText kind="serial" numberOfLines={1}>
                     {detail.serialNo ?? ' '}
-                  </Text>
-                  <Text style={styles.workTitle} numberOfLines={1}>{detail.title}</Text>
+                  </UiText>
+                  <UiText kind="songTitle" style={styles.workTitle} numberOfLines={1}>{detail.title}</UiText>
                 </Animated.View>
 
                 {/* HOME と同じ「周回する光」の購入ボタン。購入済みなら「再生」
@@ -1572,13 +1563,13 @@ export const CollectionScreen: React.FC<Props> = ({
                   />
                 </View>
 
-                <Text style={styles.workShelf} numberOfLines={1}>
+                <UiText kind="meta" style={styles.workShelf} numberOfLines={1}>
                   {slotState(detail.id) === 'own'
                     ? t('collection.ownedHere')
                     : wishIds.has(detail.id)
                     ? t('collection.wishHere')
                     : ' '}
-                </Text>
+                </UiText>
               </View>
             )}
           </View>
@@ -1617,7 +1608,6 @@ export const CollectionScreen: React.FC<Props> = ({
 
 const styles = StyleSheet.create({
   listSwitch: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingTop: 14, paddingBottom: 12 },
-  listSwitchText: { color: '#ECEEF7', fontSize: 20, fontWeight: '500', letterSpacing: 0.8 },
   listSwitchChevron: { color: '#60CEE0', fontSize: 11 },
   root: { flex: 1, backgroundColor: PLAYLIST_BACKGROUND },
 
@@ -1626,10 +1616,6 @@ const styles = StyleSheet.create({
     paddingTop: 58,
     paddingHorizontal: PAD_X,
     paddingBottom: 6,
-    fontSize: 18,
-    letterSpacing: 0.9,
-    color: C.text,
-    fontFamily: JP_SERIF_FONT,
   },
 
   // .col-tabs / .col-tab
@@ -1640,7 +1626,7 @@ const styles = StyleSheet.create({
     borderBottomColor: C.tabBorder,
   },
   colTab: { flex: 1, paddingTop: 12, paddingBottom: 10, alignItems: 'center' },
-  colTabText: { fontSize: 11, letterSpacing: 1.54, color: C.sub },
+  colTabText: { color: C.sub },
   colTabTextOn: { color: C.text },
   colTabUnderline: {
     position: 'absolute',
@@ -1665,7 +1651,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
   searchMark: { color: C.sub, fontSize: 16 },
-  searchInput: { flex: 1, minWidth: 0, color: C.text, fontSize: 14, paddingVertical: 9, fontFamily: JP_SERIF_FONT },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 9 },
   searchClear: { color: C.sub, fontSize: 18, paddingHorizontal: 2 },
   // シリーズを選ぶ 1 行（「すべてのシリーズ ▾」　n シリーズ）
   seriesPick: {
@@ -1677,9 +1663,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   seriesPickName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  seriesPickText: { color: C.text, fontSize: 15, letterSpacing: 0.9, fontFamily: JP_SERIF_FONT, flexShrink: 1 },
+  seriesPickText: { flexShrink: 1 },
   seriesPickChevron: { color: C.sub, fontSize: 11 },
-  seriesPickCount: { color: 'rgba(236,238,247,0.56)', fontSize: 12, letterSpacing: 0.7, fontFamily: NUM_FONT },
   // 「すべて」の中身。見出しを横いっぱいに敷くため、左右の余白は行と見出しの側で持つ
   allPages: { paddingTop: PAD_TOP, paddingBottom: PAD_BOTTOM },
   allFilter: { paddingHorizontal: PAD_X },
@@ -1699,8 +1684,8 @@ const styles = StyleSheet.create({
   secHeadName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   secChevron: { color: C.sub, fontSize: 11 },
   secChevronClosed: { transform: [{ rotate: '-90deg' }] },
-  secName: { color: C.text, fontSize: 14, letterSpacing: 1.4, fontFamily: JP_SERIF_FONT, flexShrink: 1 },
-  secCount: { color: 'rgba(236,238,247,0.56)', fontSize: 12, letterSpacing: 0.7, fontFamily: NUM_FONT },
+  secName: { flexShrink: 1 },
+  secCount: {},
   secCountFull: { color: C.cyan },
   // シリーズを選ぶシート
   sheetDim: { flex: 1, backgroundColor: 'rgba(4,4,14,0.55)' },
@@ -1732,8 +1717,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 10,
   },
-  sheetTitle: { color: C.text, fontSize: 15, letterSpacing: 1.8 },
-  sheetCount: { color: 'rgba(236,238,247,0.56)', fontSize: 11, letterSpacing: 0.9 },
   sortRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 24, paddingBottom: 10 },
   sortChip: {
     paddingVertical: 6,
@@ -1743,20 +1726,19 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(236,238,247,0.18)',
   },
   sortChipOn: { borderColor: C.cyan, backgroundColor: 'rgba(96,206,224,0.10)' },
-  sortChipText: { color: C.sub, fontSize: 12, letterSpacing: 0.6 },
+  sortChipText: { color: C.sub },
   sortChipTextOn: { color: C.text },
   sheetList: { paddingBottom: 12 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 24 },
   sheetRowPressed: { backgroundColor: 'rgba(96,206,224,0.06)' },
   sheetDot: { width: 6, height: 6, borderRadius: 3, marginRight: 4 },
   sheetDotOn: { backgroundColor: C.cyan },
-  sheetName: { flex: 1, color: C.sub, fontSize: 15, letterSpacing: 0.9, fontFamily: JP_SERIF_FONT },
+  sheetName: { flex: 1, color: C.sub },
   sheetNameOn: { color: C.text },
-  sheetRowCount: { color: 'rgba(236,238,247,0.56)', fontSize: 12, fontFamily: NUM_FONT },
+  sheetRowCount: {},
   sheetSep: { height: 1, backgroundColor: 'rgba(160,176,230,0.16)', marginVertical: 4, marginHorizontal: 24 },
   noMatch: { alignItems: 'center', paddingVertical: 36, gap: 12 },
-  noMatchText: { color: C.sub, fontSize: 13, fontFamily: JP_SERIF_FONT },
-  noMatchClear: { color: C.cyan, fontSize: 13, letterSpacing: 0.6 },
+  noMatchClear: { color: C.cyan },
 
   // .deck-pages: padding 24px 22px 78px ＋ 上端フェード22px
   pagesWrap: { flex: 1 },
@@ -1778,7 +1760,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // .slot-num（空スロット: 中央）
-  slotNum: { fontSize: 11, letterSpacing: 2.2, color: C.slotNum, fontFamily: NUM_FONT }, // 通し番号＝数字表記
+  slotNum: { color: C.slotNum }, // 通し番号＝数字表記
   // .deck-slot.filled .slot-num（所有: 上6px・opacity.65）
   filledNum: {
     position: 'absolute',
@@ -1786,10 +1768,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: 6,
     textAlign: 'center',
-    fontSize: 11,
-    letterSpacing: 2.2,
     color: C.filledNum,
-    fontFamily: NUM_FONT, // 通し番号＝数字表記
     opacity: 0.65,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowOffset: { width: 0, height: 1 },
@@ -1808,16 +1787,12 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   // .wl-name: 12px / 字間.05em / #ECEEF7 / 明朝体
-  wishName: { fontSize: 12, letterSpacing: 0.6, color: C.text, fontFamily: JP_SERIF_FONT },
   // 通し番号。マイコレの filledNum（上6px・11px・字間2.2・opacity.65）に揃える
   wishSerial: {
     position: 'absolute',
     left: 10,
     top: 11,
-    fontSize: 11,
-    letterSpacing: 2.2,
     color: C.filledNum,
-    fontFamily: NUM_FONT,
     opacity: 0.65,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowOffset: { width: 0, height: 1 },
@@ -1846,7 +1821,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wishBtnLabel: { fontSize: 11, letterSpacing: 1.1, color: C.cyan },
+  wishBtnLabel: { color: C.cyan },
   // 試聴／購入の横並び。ボタン2つで幅を割るので gap は列間より詰める
   wishActs: { flexDirection: 'row', gap: 6 },
   wishActBtn: { flex: 1, paddingHorizontal: 4 },
@@ -1873,11 +1848,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(96,206,224,0.5)',
   },
-  boardWishNum: { color: C.cyan, opacity: 0.85 },
   // ウィッシュに置いていない未所有枠（boardWish と同じ薄暗い表示を、シアンの
   // 縁＝「ウィッシュリスト登録済み」の意味を持たせずに使うための中立色版）
   boardDimEdge: { borderColor: C.imgRing },
-  boardDimNum: { color: C.filledNum, opacity: 0.75 },
   boardWishStar: {
     position: 'absolute',
     top: 2,
@@ -1920,13 +1893,13 @@ const styles = StyleSheet.create({
   },
   // カードの右下の角に★の中心を合わせる
   workBead: { position: 'absolute', right: -BEAD_HIT / 2, bottom: -BEAD_HIT / 2 },
-  // 番号・曲名の塊。カードの真下に 20px あけて置く（高さは WORK_INFO_H の内訳）
+  // 番号・曲名の塊。カードの真下に 20px あけて置く（高さは workInfoHeight の内訳）
   workInfo: { marginTop: WORK_INFO_GAP, alignItems: 'center', alignSelf: 'stretch' },
   workBuy: { marginTop: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
   // 他画面の「戻る」導線（PlayerScreen の navText 等）と書体を揃えて明朝に。
   // 字間は指示により今までの 0.6 より狭く 0.2 へ
   // 字組はカードを眺める画面（PlayerScreen の navText）と同じ 13px・字間 0.5
-  workBackLabel: { color: C.back, fontSize: 13, letterSpacing: 0.5, fontFamily: JP_SERIF_FONT },
+  workBackLabel: { color: C.back },
   // 参照 .wcard 164x246（枠幅380基準 = 43%）。実寸は workCardW/H で渡す。
   // borderRadius / overflow は付けない — 角丸はカード自身（CardGL）が持っており、
   // ここでクリップすると裏面の拡大分と落影が切れる。
@@ -1935,16 +1908,9 @@ const styles = StyleSheet.create({
   workCardArea: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   // カード＋番号・曲名・ボタン・一行の塊（この塊ごと workCardArea の中央へ）
   workGroup: { alignItems: 'center', alignSelf: 'stretch' },
-  workNo: { height: 16, lineHeight: 16, fontSize: 11, letterSpacing: 2.2, color: C.sub, fontFamily: NUM_FONT },
   workTitle: {
     marginTop: 6,
-    height: 28,
-    lineHeight: 28,
     maxWidth: '100%',
-    fontSize: 21,
-    letterSpacing: 1.26,
-    color: C.text,
-    fontFamily: JP_SERIF_FONT,
   },
   workActs: { flexDirection: 'row', gap: 9, alignItems: 'center', marginTop: 26 },
   workBtn: {
@@ -1969,16 +1935,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // 以前は 9.5px・#5a6088 で、暗幕の上では読みにくかった
-  workShelf: { marginTop: 12, height: 16, lineHeight: 16, fontSize: 11, letterSpacing: 0.9, color: C.sub },
+  workShelf: { marginTop: 12 },
 
   // ウィッシュリストの見出し（集める行 ＋ 移動の一行）
   wishHeader: { marginBottom: 14, gap: 8 },
-  wishMoved: { fontSize: 10.5, letterSpacing: 0.84, color: C.cyan, fontFamily: JP_SERIF_FONT },
+  wishMoved: { color: C.cyan },
 
   // 空状態
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 16 },
-  emptyTitle: { color: C.text, fontSize: 17, letterSpacing: 0.5 },
-  emptyBody: { color: C.sub, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: {},
+  emptyBody: { textAlign: 'center' },
   discoverBtn: {
     marginTop: 16,
     paddingVertical: 12,
@@ -1987,7 +1953,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(96,206,224,0.38)',
   },
-  discoverLabel: { color: C.text, fontSize: 14, letterSpacing: 0.5 },
 });
 
 export default CollectionScreen;

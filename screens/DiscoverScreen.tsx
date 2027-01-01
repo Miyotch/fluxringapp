@@ -17,7 +17,7 @@
 import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
-  Text,
+
   StyleSheet,
   StatusBar,
   LayoutChangeEvent,
@@ -80,7 +80,6 @@ import { prefetchArt, waitArt } from '../lib/artPrefetch';
 import { usePlaybackOptional } from '../lib/playback';
 import { PurchaseParticles } from '../components/PurchaseParticles';
 import { PURCHASE, HOME_INTRO, homeCardWidth } from '../constants/design-tokens';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { useBackgroundLayersConfig } from '../lib/backgroundLayers';
 import { useLayoutAdjustConfig } from '../lib/layoutAdjust';
 import type { PurchaseController } from '../lib/usePurchaseFlow';
@@ -196,11 +195,6 @@ const CARD_PRESS_SLOP = 7;
 // これ以上傾いている間は背景（天の川・星・調律陣の光点）の時計を止める
 const SPIN_PAUSE_DEG = 2;
 
-/**
- * 曲名の行の高さ（2026-10-15）。以前は高さ 24 に固定した枠へ曲名と作家名を詰めていて、
- * 文字を大きくした端末や行の高い書体（Android の serif）では、はみ出した分が切れていた。
- */
-const TITLE_LINE_H = 28;
 /** 曲名ブロック（曲名＋作家名）の下端から、カードの上端までの間 */
 const TITLE_CARD_GAP = 26;
 /** 中央揃えの曲名ブロックの左右の余白 */
@@ -2134,11 +2128,11 @@ export const DiscoverScreen: React.FC<Props> = ({
             pointerEvents="none"
           >
             <MarqueeText
+              kind="songTitle"
               text={shown?.title ?? ''}
               style={styles.title}
               running
               align="center"
-              maxFontSizeMultiplier={1.4}
             />
             {/* 曲名の下の作家名は 2026-11-30 代表指示で外した（作家名はカード裏面にある） */}
           </RNAnimated.View>
@@ -2268,14 +2262,8 @@ const styles = StyleSheet.create({
   // 曲名と作家名は中央揃え（2026-10-18 岡さん指定。ほかの UI がすべて中央揃えのため）。
   // 左右の余白を同じにして画面の中心に置く。縦位置は JSX 側でカードの上端から決める。
   texts: { position: 'absolute', left: TITLE_SIDE_INSET, right: TITLE_SIDE_INSET, alignItems: 'center' },
-  // .title: 18px / 字間.05em / text-shadow 0 1px 10px rgba(0,0,0,.5)
+  // 書体と大きさは kind="songTitle"（components/text/AppText.tsx）。ここは影だけ
   title: {
-    fontSize: 20,
-    lineHeight: TITLE_LINE_H,
-    letterSpacing: 0.36, // fontSize×0.02
-    color: C.text,
-    fontFamily: JP_SERIF_FONT, // 和文＝明朝（ゴシックで出ていたのを修正）
-    textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 10,

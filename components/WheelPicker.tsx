@@ -18,7 +18,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { NUM_FONT } from '../constants/fonts';
+import { fonts } from './text/AppText';
 
 export const WHEEL_ITEM_H = 40;
 export const WHEEL_VISIBLE = 5;
@@ -160,7 +160,7 @@ export const WheelPicker: React.FC<Props> = ({ count, value, onChange, onTick, w
 
 const s = StyleSheet.create({
   item: { height: WHEEL_ITEM_H, alignItems: 'flex-end', justifyContent: 'center', paddingRight: '52%' },
-  num: { color: '#ECEEF7', fontSize: 26, fontFamily: NUM_FONT, fontVariant: ['tabular-nums'] },
+  num: { color: '#ECEEF7', fontSize: 26, fontFamily: fonts.sans, includeFontPadding: false, fontVariant: ['tabular-nums'] },
   unitWrap: { position: 'absolute', top: PAD, left: '52%', height: WHEEL_ITEM_H, justifyContent: 'center', paddingLeft: 8 },
-  unit: { color: '#ECEEF7', fontSize: 14, fontWeight: '600' },
+  unit: { color: '#ECEEF7', fontSize: 14, fontFamily: fonts.sansMedium, includeFontPadding: false },
 });

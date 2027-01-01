@@ -21,10 +21,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { useFonts } from 'expo-font';
 import { configureAudioMode } from './lib/audio';
-import { APP_FONTS } from './constants/fonts';
-import { loadNumTypeface, loadJapaneseTypeface } from './lib/skiaFonts';
+import { loadNumTypeface, loadCardTypefaces } from './lib/skiaFonts';
 import { LanguageProvider, useT } from './lib/i18n';
 import { onUserChanged, deleteAccount, signOut, restoreSession } from './lib/firebaseAuth';
 import { usePurchaseFlow } from './lib/usePurchaseFlow';
@@ -95,11 +93,8 @@ const KEY_ONBOARDED = 'fr.onboardingDone';
 
 function AppInner() {
   const t = useT();
-  // 数字・欧文の EB Garamond を読み込む。読み込み前に fontFamily を当てると
-  // 一瞬だけ別書体で描かれるため、起動フローの判定と同じゲートで待つ。
-  const [fontsLoaded] = useFonts(APP_FONTS);
-  // Skia は matchFont で OS のフォントしか見ないので、魔法陣・カード裏の刻印用に
-  // 同じ ttf を SkTypeface としても読み込む（失敗しても従来の明朝で描ける）。
+  // 画面の文字の書体はアプリに埋め込み済み（app.json の expo-font）。Skia で描く調律陣と
+  // カード裏の刻印だけは、同じ ttf を SkTypeface として読み込み終わるまで待つ。
   const [skiaFontReady, setSkiaFontReady] = useState(false);
   const [phase, setPhase] = useState<Phase>('launch');
   // launch → app への切り替え直後、背景（NebulaBand等）だけ先に出て
@@ -572,7 +567,7 @@ function AppInner() {
 
   // 起動時に一度だけ音声モードを設定（サイレント時再生・バックグラウンド再生）
   useEffect(() => { configureAudioMode(); }, []);
-  useEffect(() => { Promise.all([loadNumTypeface(), loadJapaneseTypeface()]).then(() => setSkiaFontReady(true)).catch(error => console.error("Card font loading failed", error)); }, []);
+  useEffect(() => { Promise.all([loadNumTypeface(), loadCardTypefaces()]).then(() => setSkiaFontReady(true)).catch(error => console.error("Card font loading failed", error)); }, []);
 
   // decideLaunch（下）から restartLaunch を呼ぶための橋。restartLaunch は decideLaunch を
   // 呼ぶので、依存を循環させないよう ref 経由にする。
@@ -644,10 +639,10 @@ function AppInner() {
   // 画面の本体。どの分岐の上にも規約の再同意ダイアログを重ねるため、
   // ここで組んでから下の return で TermsConsentDialog と並べる。
   const renderScreen = (): React.ReactElement => {
-  // ── フェーズ: 起動フロー（launch → p0 / login / app）──
+  // ── フェーズ: 起動フロー（launch → p0（オンボーディング＋ログイン）/ login / app）──
   if (phase === 'launch') {
     // 判定中・フォント読込中は背景色のみ（すぐに決まる。決まったら LaunchFlow が splash を出す）
-    if (!launchScreen || !fontsLoaded || !skiaFontReady) return <View style={styles.launchRoot} />;
+    if (!launchScreen || !skiaFontReady) return <View style={styles.launchRoot} />;
     return (
       <LaunchFlow
         initialScreen={launchScreen}

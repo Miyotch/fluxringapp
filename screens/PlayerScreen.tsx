@@ -27,7 +27,7 @@ import {
   Share,
   StatusBar,
   StyleSheet,
-  Text,
+
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -51,11 +51,12 @@ import { CardFace } from '../components/CardFace';
 import { NebulaGL } from '../components/NebulaGL';
 import { PlayMark, ShareIcon } from '../components/icons';
 import { COLOR, SPACE, homeCardWidth } from '../constants/design-tokens';
-import { JP_SERIF_FONT, NUM_FONT } from '../constants/fonts';
 import { SWIPE_SPRING, swipeDirection } from '../constants/swipe';
 import { useTopInset, useBottomInset } from '../lib/safeArea';
 import { usePlaybackOptional } from '../lib/playback';
 import { useT } from '../lib/i18n';
+import { UiText, lineOf } from '../components/text/UiText';
+import { useIsTablet } from '../components/text/AppText';
 
 export type PlayerTrack = {
   id: string;
@@ -119,7 +120,10 @@ const stepOf = (cardW: number) => (190 + 188.59 / 2 + 188.59 * 0.2) * (cardW / 1
  * コレクションの作品詳細と同じ並び（カードの真下に番号と曲名）。
  */
 const INFO_GAP = 20;
-const INFO_H = INFO_GAP + 16 + 6 + 28 + 20 + 10 + 34; // 20 = 作家名の行（marginTop 4 ＋ 16）
+/** 番号・曲名・作家名・「この曲を再生」の塊の高さ（styles の info〜subRow の内訳と揃える） */
+const infoHeight = (isTablet: boolean, fontScale: number) =>
+  INFO_GAP + lineOf('serial', isTablet, fontScale) + 6 + lineOf('songTitle', isTablet, fontScale)
+  + 4 + lineOf('meta', isTablet, fontScale) + 10 + 34;
 /** 塊（カード＋番号・曲名・作家名）の下端と下の再生パネルの間。実機で見て調整する（2026-10-19） */
 const INFO_BOTTOM_GAP = 8;
 
@@ -152,7 +156,8 @@ export const PlayerScreen: React.FC<Props> = ({
 }) => {
   const t = useT();
   const pb = usePlaybackOptional();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH, fontScale } = useWindowDimensions();
+  const infoH = infoHeight(useIsTablet(), fontScale);
   const navTop = useTopInset(8);
   const bottomPad = useBottomInset(12);
   const count = tracks.length;
@@ -167,7 +172,7 @@ export const PlayerScreen: React.FC<Props> = ({
   // カードの大きさ・置き方・裏面の倍率は、すべてこのふくらみを見込んで決める
   const PERSP = 1.17;
   // カードの大きさ: 回してふくらんでも、番号・曲名・作家名と一緒に領域へ収まる大きさ
-  const fitW = cardArea.h > 0 ? (cardArea.h - INFO_H - 16) / (CARD_ASPECT * PERSP) : Infinity;
+  const fitW = cardArea.h > 0 ? (cardArea.h - infoH - 16) / (CARD_ASPECT * PERSP) : Infinity;
   const cardW = Math.floor(Math.max(120, Math.min(screenW - 96, 240, fitW)));
   const cardH = Math.round(cardW * CARD_ASPECT);
   const step = stepOf(cardW);
@@ -186,7 +191,7 @@ export const PlayerScreen: React.FC<Props> = ({
   // 寄せ、余った縦幅は上に回す。2026-10-19 岡さん指摘: 以前の上 6：下 4 だと、塊と再生パネルの
   // 間に何もない帯が残り、カードが浮いて見えた。
   // 上の空きは、回したときのふくらみより狭くしない
-  const topSpace = Math.max(0, cardArea.h - cardH - INFO_H);
+  const topSpace = Math.max(0, cardArea.h - cardH - infoH);
   const topGap = Math.min(topSpace, Math.max(topSpace - INFO_BOTTOM_GAP, frontHalfP - cardH / 2 + 8));
   // 塊の中でのカードの中心（領域の上端から）。番号・曲名はこの下に置く
   const cardCenterY = topGap + cardH / 2;
@@ -614,7 +619,7 @@ export const PlayerScreen: React.FC<Props> = ({
 
       <View style={[styles.topNav, { paddingTop: navTop }]}>
         <Pressable onPress={onBackHome} hitSlop={10} accessibilityRole="button">
-          <Text style={styles.navText}>{backLabel}</Text>
+          <UiText kind="button" style={styles.navText}>{backLabel}</UiText>
         </Pressable>
         <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel="共有">
           <ShareIcon />
@@ -629,7 +634,7 @@ export const PlayerScreen: React.FC<Props> = ({
       >
         {cardArea.h > 0 && (
           <>
-            {/* 札の舞台は下を INFO_H だけ空け、カードを塊の上側に置く */}
+            {/* 札の舞台は下を infoH だけ空け、カードを塊の上側に置く */}
             <GestureDetector gesture={gesture}>
               <Animated.View
                 style={[styles.stage, { bottom: cardArea.h - cardCenterY * 2 }, stageFlipStyle]}
@@ -644,9 +649,9 @@ export const PlayerScreen: React.FC<Props> = ({
               // 裏返している間は文字が消えているので、ボタンも押せないようにする
               pointerEvents={flipped ? 'none' : 'box-none'}
             >
-              <Text style={styles.no} numberOfLines={1}>{shown.serial ?? ' '}</Text>
-              <Text style={styles.title} numberOfLines={1}>{shown.title}</Text>
-              {!!shown.artistName && <Text style={styles.artistName} numberOfLines={1}>{shown.artistName}</Text>}
+              <UiText kind="serial" numberOfLines={1}>{shown.serial ?? ' '}</UiText>
+              <UiText kind="songTitle" style={styles.title} numberOfLines={1}>{shown.title}</UiText>
+              {!!shown.artistName && <UiText kind="meta" style={styles.artistName} numberOfLines={1}>{shown.artistName}</UiText>}
               <View style={styles.subRow} pointerEvents="box-none">
                 {canPlayHere && (
                   <Pressable
@@ -657,7 +662,7 @@ export const PlayerScreen: React.FC<Props> = ({
                     accessibilityLabel={t('playback.playThis')}
                   >
                     <PlayMark size={13} color={COLOR.auraCyan} />
-                    <Text style={styles.playHereText}>{t('playback.playThis')}</Text>
+                    <UiText kind="button">{t('playback.playThis')}</UiText>
                   </Pressable>
                 )}
               </View>
@@ -684,33 +689,16 @@ const styles = StyleSheet.create({
   },
   navText: {
     color: COLOR.textBack, // 全画面共通の「戻る」の色（作品詳細と同じ）
-    fontSize: 13,
-    letterSpacing: 0.5,
-    fontFamily: JP_SERIF_FONT,
   },
-  // カードの真下の番号・曲名・状態（高さは INFO_H の内訳）。コレクションの作品詳細と同じ字組
+  // カードの真下の番号・曲名・状態（高さは infoHeight の内訳）。コレクションの作品詳細と同じ字組
   info: { position: 'absolute', left: SPACE.lg, right: SPACE.lg, alignItems: 'center' },
-  no: {
-    height: 16,
-    lineHeight: 16,
-    fontSize: 11,
-    letterSpacing: 2.2,
-    color: COLOR.textSecondary,
-    fontFamily: NUM_FONT,
-  },
   title: {
     marginTop: 6,
-    height: 28,
-    lineHeight: 28,
     maxWidth: '100%',
-    color: COLOR.textPrimary,
-    fontSize: 21,
-    letterSpacing: 1.26,
-    fontFamily: JP_SERIF_FONT,
   },
   // 「この曲を再生」の行。ボタンが無いときも高さは残す（カードを送っても上の文字が動かない）
   subRow: { marginTop: 10, height: 34, alignItems: 'center', justifyContent: 'center' },
-  artistName: { marginTop: 4, color: COLOR.textSecondary, fontSize: 12, letterSpacing: 1, fontFamily: JP_SERIF_FONT },
+  artistName: { marginTop: 4 },
   // 控えめな副ボタン（主役はカード）。枠と字はシアン、地は透かし
   playHere: {
     height: 34,
@@ -724,7 +712,6 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   playHerePressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
-  playHereText: { color: COLOR.textPrimary, fontSize: 12, letterSpacing: 1.6 },
   // 3D カードの描画面が上の見出しへはみ出してタップを奪わないよう、ここで切る
   cardArea: { flex: 1, overflow: 'hidden' },
   stage: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },

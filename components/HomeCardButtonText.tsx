@@ -9,7 +9,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { JP_SERIF_FONT } from '../constants/fonts';
+import { fonts } from './text/AppText';
 
 type Props = {
   state: 'buy' | 'list';
@@ -154,6 +154,6 @@ export default function HomeCardButtonText({
 const styles = StyleSheet.create({
   center: { alignSelf: 'center' },
   row: { ...StyleSheet.absoluteFill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  buy: { color: '#FFFFFF', fontWeight: '500' },
-  list: { color: '#F0F3FF', fontFamily: JP_SERIF_FONT },
+  buy: { color: '#FFFFFF', fontFamily: fonts.sansMedium, includeFontPadding: false },
+  list: { color: '#F0F3FF', fontFamily: fonts.serif, includeFontPadding: false },
 });

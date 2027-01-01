@@ -27,7 +27,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import {
   Canvas,
   FillType,
@@ -51,6 +51,7 @@ import {
 } from 'react-native-reanimated';
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import { useT } from '../lib/i18n';
+import { UiText } from './text/UiText';
 
 const W = 152;
 const H = 40;
@@ -248,9 +249,9 @@ export const OrbitBuyButton: React.FC<Props> = ({
       >
         {canvas}
         <Animated.View style={[styles.center, { opacity: labelOpacity }]} pointerEvents="none">
-          <Text style={styles.label} numberOfLines={1}>
+          <UiText kind="button" style={styles.label} numberOfLines={1}>
             {t('buy.label')}
-          </Text>
+          </UiText>
         </Animated.View>
         <Animated.View style={[styles.center, { opacity: swap }]} pointerEvents="none">
           {ownedLabel ? (
@@ -258,9 +259,9 @@ export const OrbitBuyButton: React.FC<Props> = ({
             // だけでは、持っている曲か・買うボタンかが形から読めなかった）
             <View style={styles.ownedRow}>
               <CheckGlyph />
-              <Text style={styles.label} numberOfLines={1}>
+              <UiText kind="button" style={styles.label} numberOfLines={1}>
                 {ownedLabel}
-              </Text>
+              </UiText>
             </View>
           ) : (
             <PlayGlyph />
@@ -287,9 +288,6 @@ const styles = StyleSheet.create({
   // 11pt・細字・字間 0.28em。末尾の字間ぶん左にも同じ余白を置いて中央に見せる
   ownedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: {
-    fontSize: 11,
-    fontWeight: '300',
-    letterSpacing: 3.08,
     paddingLeft: 3.08,
     color: INK,
   },

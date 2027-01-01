@@ -28,7 +28,7 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  Text,
+
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
@@ -49,9 +49,9 @@ import { PlayMark, PauseMark, SkipIcon, SkipPrevIcon, LoopIcon, AddToListIcon } 
 import { DownloadButton } from './DownloadButton';
 import { EqBars } from './EqBars';
 import { useT } from '../lib/i18n';
-import { JP_SERIF_FONT, NUM_FONT } from '../constants/fonts';
 import { durationOf } from '../lib/durations';
 import type { PlayerTrack } from '../screens/PlayerScreen';
+import { UiText } from './text/UiText';
 
 type Props = {
   onOpen: () => void;
@@ -121,7 +121,7 @@ const SeekLine: React.FC = () => {
       accessibilityValue={{ text: `${fmt(pos)} / ${fmt(duration)}` }}
     >
       {seeking && (
-        <Text style={styles.seekTime} pointerEvents="none">{`${fmt(pos)} / ${fmt(duration)}`}</Text>
+        <UiText kind="time" style={styles.seekTime} pointerEvents="none">{`${fmt(pos)} / ${fmt(duration)}`}</UiText>
       )}
       <View style={[styles.rail, seeking && styles.railOn]} pointerEvents="none">
         <View style={[styles.fill, { width: `${p * 100}%` }]} />
@@ -290,8 +290,8 @@ export const NowPlayingBar: React.FC<Props> = ({ onOpen, onLayout, hidden = fals
             <Animated.View style={[styles.slide, slideStyle]}>
               <Image source={{ uri: cur.artworkUrl }} style={styles.art} />
               <View style={styles.texts}>
-                <Text style={styles.title} numberOfLines={1}>{cur.title}</Text>
-                {!!sub && <Text style={styles.sub} numberOfLines={1}>{sub}</Text>}
+                <UiText kind="songTitleList" style={styles.title} numberOfLines={1}>{cur.title}</UiText>
+                {!!sub && <UiText kind="meta" style={styles.sub} numberOfLines={1}>{sub}</UiText>}
               </View>
             </Animated.View>
           </Pressable>
@@ -368,8 +368,8 @@ const FullSeek: React.FC = () => {
         <View style={[full.knob, seeking && full.knobOn, { left: `${p * 100}%` }]} pointerEvents="none" />
       </View>
       <View style={full.times}>
-        <Text style={[full.time, seeking && { color: '#60CEE0' }]}>{fmt(pos)}</Text>
-        <Text style={full.time}>{`-${fmt(Math.max(0, duration - pos))}`}</Text>
+        <UiText kind="time" style={[full.time, seeking && { color: '#60CEE0' }]}>{fmt(pos)}</UiText>
+        <UiText kind="time" style={full.time}>{`-${fmt(Math.max(0, duration - pos))}`}</UiText>
       </View>
     </View>
   );
@@ -383,8 +383,8 @@ const IdleSeek: React.FC<{ duration?: number }> = ({ duration }) => (
       <View style={[full.knob, { left: 0 }]} />
     </View>
     <View style={full.times}>
-      <Text style={full.time}>0:00</Text>
-      <Text style={full.time}>{duration ? `-${fmt(duration)}` : ''}</Text>
+      <UiText kind="time" style={full.time}>0:00</UiText>
+      <UiText kind="time" style={full.time}>{duration ? `-${fmt(duration)}` : ''}</UiText>
     </View>
   </View>
 );
@@ -410,8 +410,8 @@ export const NowPlayingFull: React.FC<{
         <View style={full.head}>
           <Image source={{ uri: it.artworkUrl }} style={full.art} />
           <View style={full.texts}>
-            <Text style={full.title} numberOfLines={1}>{it.title}</Text>
-            <Text style={full.sub} numberOfLines={1}>{it.artistName || it.artist || ''}</Text>
+            <UiText kind="songTitleList" style={full.title} numberOfLines={1}>{it.title}</UiText>
+            <UiText kind="meta" style={full.sub} numberOfLines={1}>{it.artistName || it.artist || ''}</UiText>
           </View>
           {onAddToPlaylist && (
             <Pressable
@@ -453,10 +453,10 @@ export const NowPlayingFull: React.FC<{
       <View style={full.head}>
         <Image source={{ uri: cur.artworkUrl }} style={full.art} />
         <View style={full.texts}>
-          <Text style={full.title} numberOfLines={1}>{cur.title}</Text>
-          <Text style={full.sub} numberOfLines={1}>
+          <UiText kind="songTitleList" style={full.title} numberOfLines={1}>{cur.title}</UiText>
+          <UiText kind="meta" style={full.sub} numberOfLines={1}>
             {pb.loading ? t('playback.loading') : cur.preview ? t('playback.previewing') : artist ?? ''}
-          </Text>
+          </UiText>
         </View>
         {!cur.preview && onAddToPlaylist && (
           <Pressable
@@ -511,8 +511,8 @@ const full = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   art: { width: 30, height: 47, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.05)' },
   texts: { flex: 1, minWidth: 0 },
-  title: { color: '#ECEEF7', fontSize: 16, letterSpacing: 0.8, fontFamily: JP_SERIF_FONT },
-  sub: { color: '#9498BE', fontSize: 12, marginTop: 3, letterSpacing: 0.8, fontFamily: JP_SERIF_FONT },
+  title: {},
+  sub: { marginTop: 3 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   iconPressed: { backgroundColor: 'rgba(96,206,224,0.12)' },
   rail: { height: 28, justifyContent: 'center', marginTop: 8 },
@@ -522,7 +522,7 @@ const full = StyleSheet.create({
   knob: { position: 'absolute', top: 8, width: 12, height: 12, borderRadius: 6, marginLeft: -6, backgroundColor: '#ECEEF7' },
   knobOn: { transform: [{ scale: 1.4 }] },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -2 },
-  time: { fontFamily: NUM_FONT, fontSize: 11, color: '#9498BE' },
+  time: {},
   ctrls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   side: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   skip: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
@@ -577,8 +577,8 @@ const styles = StyleSheet.create({
   // カードと同じ縦横比（1:1.56）
   art: { width: 26, height: 40, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.05)' },
   texts: { flex: 1, minWidth: 0 },
-  title: { color: '#ECEEF7', fontSize: 13.5, letterSpacing: 0.6, fontFamily: JP_SERIF_FONT },
-  sub: { color: '#9498BE', fontSize: 11, marginTop: 2, letterSpacing: 0.6, fontFamily: JP_SERIF_FONT },
+  title: {},
+  sub: { marginTop: 2 },
   btn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
   // 再生／一時停止は白い丸で一番目立たせる
   playBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#ECEEF7', marginHorizontal: 2 },
@@ -599,8 +599,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 10,
     bottom: 8,
-    fontFamily: NUM_FONT,
-    fontSize: 11,
     color: '#60CEE0',
     backgroundColor: 'rgba(20,22,52,0.96)',
     paddingHorizontal: 4,

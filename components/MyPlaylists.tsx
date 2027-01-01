@@ -11,7 +11,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -26,7 +26,6 @@ import { CARD_ASPECT } from './CardGL';
 import { AddToListIcon, PauseMark, PlayMark } from './icons';
 import { EqBars } from './EqBars';
 import { DownloadButton } from './DownloadButton';
-import { JP_SERIF_FONT, NUM_FONT } from '../constants/fonts';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useT } from '../lib/i18n';
 import { usePlaybackOptional } from '../lib/playback';
@@ -34,6 +33,7 @@ import { formatBytes, useDownloads } from '../lib/downloads';
 import { formatDuration, sumDurations, useDurations } from '../lib/durations';
 import { showToast } from '../lib/toast';
 import { MarqueeText } from './MarqueeText';
+import { UiText } from './text/UiText';
 
 export type PlaylistItem = {
   id: string;
@@ -159,11 +159,11 @@ export const MyPlaylists: React.FC<Props> = ({
   if (source === ALL_OWNED && tracks.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyTitle}>{t('collection.emptyTitle')}</Text>
-        <Text style={styles.emptyBody}>{t('playlist.noOwned')}</Text>
+        <UiText kind="sectionTitle" style={styles.emptyTitle}>{t('collection.emptyTitle')}</UiText>
+        <UiText kind="sub" style={styles.emptyBody}>{t('playlist.noOwned')}</UiText>
         {onDiscover && (
           <Pressable style={({ pressed }) => [styles.emptyBtn, pressed && { opacity: 0.8 }]} onPress={onDiscover}>
-            <Text style={styles.emptyBtnLabel}>{t('collection.discover')}</Text>
+            <UiText kind="button">{t('collection.discover')}</UiText>
           </Pressable>
         )}
       </View>
@@ -207,13 +207,13 @@ export const MyPlaylists: React.FC<Props> = ({
             accessibilityLabel={t('playlist.switch')}
             accessibilityHint={title}
           >
-            <Text style={styles.headTitle} numberOfLines={1}>{title}</Text>
+            <UiText kind="screenTitle" style={styles.headTitle} numberOfLines={1}>{title}</UiText>
             <ChevronDown />
           </Pressable>
         ) : (
-          <Text style={styles.headTitle} numberOfLines={1}>{title}</Text>
+          <UiText kind="screenTitle" style={styles.headTitle} numberOfLines={1}>{title}</UiText>
         )}
-        <Text style={styles.headCount}>{headSub}</Text>
+        <UiText kind="sub" style={styles.headCount}>{headSub}</UiText>
       </View>
       {isDl ? (
         tracks.length > 0 && (
@@ -223,7 +223,7 @@ export const MyPlaylists: React.FC<Props> = ({
             style={({ pressed }) => [styles.removeAll, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
           >
-            <Text style={styles.removeAllText}>{t('download.removeAll')}</Text>
+            <UiText kind="button" style={styles.removeAllText}>{t('download.removeAll')}</UiText>
           </Pressable>
         )
       ) : (
@@ -252,11 +252,11 @@ export const MyPlaylists: React.FC<Props> = ({
       <View style={styles.root}>
         {header}
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{isDl ? t('download.emptyTitle') : t('playlist.emptyTitle')}</Text>
-          <Text style={styles.emptyBody}>{isDl ? t('download.emptyBody') : t('playlist.emptyBodyMenu')}</Text>
+          <UiText kind="sectionTitle" style={styles.emptyTitle}>{isDl ? t('download.emptyTitle') : t('playlist.emptyTitle')}</UiText>
+          <UiText kind="sub" style={styles.emptyBody}>{isDl ? t('download.emptyBody') : t('playlist.emptyBodyMenu')}</UiText>
           {onEdit && !isDl && (
             <Pressable style={({ pressed }) => [styles.emptyBtn, pressed && { opacity: 0.8 }]} onPress={onEdit}>
-              <Text style={styles.emptyBtnLabel}>{t('playlist.addTracks')}</Text>
+              <UiText kind="button">{t('playlist.addTracks')}</UiText>
             </Pressable>
           )}
         </View>
@@ -287,11 +287,11 @@ export const MyPlaylists: React.FC<Props> = ({
                 ↓ は端末に保存済みの曲だけ（無い曲も幅は取って時間の位置をそろえる） */}
             {/* 2026-10-20 岡さん指定: 新規・編集のプレイリスト画面と同じく 上＝曲名／下＝No. · 作家名 */}
             <View style={styles.meta}>
-              <MarqueeText text={item.title} style={[styles.title, on && styles.titleOn]} running={on} />
+              <MarqueeText kind="songTitleList" text={item.title} style={on && styles.titleOn} running={on} />
               {(!!item.serialNo || !!item.artist) && (
-                <Text style={styles.serial} numberOfLines={1}>
+                <UiText kind="serial" style={styles.serial} numberOfLines={1}>
                   {[item.serialNo, item.artist].filter(Boolean).join(' · ')}
-                </Text>
+                </UiText>
               )}
             </View>
             {on && <EqBars active={playing} keepIdle />}
@@ -303,7 +303,7 @@ export const MyPlaylists: React.FC<Props> = ({
               ) : (
                 <View style={styles.savedMark} />
               )}
-              <Text style={styles.time}>{durOf.get(item.id) != null ? formatDuration(durOf.get(item.id)!) : ''}</Text>
+              <UiText kind="time" style={styles.time}>{durOf.get(item.id) != null ? formatDuration(durOf.get(item.id)!) : ''}</UiText>
             </View>
             {/* 保存した曲の一覧では、右端は保存の印（押すとその曲だけ消す） */}
             {isDl && <DownloadButton keys={[keyOf(item)]} label={item.title} size={20} />}
@@ -327,7 +327,7 @@ export const MyPlaylists: React.FC<Props> = ({
           up={t('playlist.moveUp')} down={t('playlist.moveDown')}>{content}</PlaylistTrackRow> : content;
   };
   if (onReorder) return <ScrollView style={styles.root} contentContainerStyle={styles.list} scrollEnabled={!dragging}>
-    {header}<Text style={{ color: C.sub, fontSize: 11, paddingHorizontal: 22, paddingBottom: 10 }}>{t('playlist.dragHint')}</Text>
+    {header}<UiText kind="sub" style={{ paddingHorizontal: 22, paddingBottom: 10 }}>{t('playlist.dragHint')}</UiText>
     <View style={{ height: tracks.length * (ART_H + 20) }}>{tracks.map(renderRow)}</View>
   </ScrollView>;
   return <FlatList style={styles.root} data={tracks} keyExtractor={item => item.id} ListHeaderComponent={header}
@@ -350,8 +350,8 @@ const styles = StyleSheet.create({
   // 右に「丸ごと保存」と「先頭から再生」が並ぶ
   headTexts: { flex: 1, minWidth: 0 },
   headTitleBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%' },
-  headTitle: { color: C.text, fontSize: 20, fontWeight: '500', letterSpacing: 0.8, flexShrink: 1 },
-  headCount: { color: '#8D93B5', fontSize: 11, letterSpacing: 0.7, marginTop: 4, fontVariant: ['tabular-nums'] },
+  headTitle: { flexShrink: 1 },
+  headCount: { marginTop: 4 },
   // 先頭から流す丸いボタン（Spotify の緑の丸にあたる。FLUX RING はシアン）
   playAll: {
     width: 48,
@@ -383,12 +383,11 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: 'rgba(255,255,255,0.05)', transform: [{ scale: 0.985 }] },
   art: { width: ART_W, height: ART_H, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.05)' },
   meta: { flex: 1, minWidth: 0 },
-  serial: { color: 'rgba(236,238,247,0.56)', fontSize: 11, letterSpacing: 1.4, marginTop: 4, fontFamily: NUM_FONT },
-  title: { color: C.text, fontSize: 17, letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
+  serial: { marginTop: 4 },
   titleOn: { color: C.cyan },
   side: { flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '46%' },
   savedMark: { width: 10, alignItems: 'center', justifyContent: 'center' },
-  time: { color: '#6E759A', fontSize: 12, fontWeight: '300', fontVariant: ['tabular-nums'], minWidth: 32, textAlign: 'right' },
+  time: { minWidth: 32, textAlign: 'right' },
   removeAll: {
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -396,12 +395,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,120,120,0.35)',
   },
-  removeAllText: { color: '#FF8A8A', fontSize: 12.5, letterSpacing: 0.8 },
+  removeAllText: { color: '#FF8A8A' },
   cardBtn: { width: 40, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   cardBtnPressed: { backgroundColor: 'rgba(96,206,224,0.12)' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 14 },
-  emptyTitle: { color: C.text, fontSize: 17, letterSpacing: 0.5 },
-  emptyBody: { color: C.sub, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  emptyTitle: {},
+  emptyBody: { textAlign: 'center' },
   emptyBtn: {
     marginTop: 10,
     paddingVertical: 12,
@@ -410,7 +409,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(96,206,224,0.45)',
   },
-  emptyBtnLabel: { color: C.text, fontSize: 14, letterSpacing: 0.5 },
 });
 
 export default MyPlaylists;
