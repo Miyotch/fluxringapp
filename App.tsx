@@ -151,6 +151,8 @@ function AppInner() {
   const [vipUnlocked, setVipUnlocked] = useState(false);
   // 設定の末端画面（account/restore/language/support/thanks/terms/privacy/tokushoho）
   const [settingsDetail, setSettingsDetail] = useState<SettingsKey | null>(null);
+  // 「はじめての方へ」を開いたときに曲が流れていたか（流れていればホワイトノイズを鳴らさない）
+  const [introSilent, setIntroSilent] = useState(false);
 
   // 音はアプリ全体の再生の中枢（lib/playback.tsx）が持つ（0.2.0 第 2 段階）。
   // 再生の操作は再生バナーだけ（2026-09-25 岡さん案）。カードを眺める画面は
@@ -575,7 +577,7 @@ function AppInner() {
 
   // 起動時の分岐判定: セッション（永続復元を待つ）・オンボ済みから
   //   launchScreen（p0 / login / app）を決める。規約の同意はここでは見ない
-  //   （新規は P0 のチェックボックス、既存はアプリ本体の上の TermsConsentDialog）。
+  //   （新規は登録の入口のチェックボックス、既存はアプリ本体の上の TermsConsentDialog）。
   const decideLaunch = useCallback(async () => {
     setLaunchScreen(null);
     const onboarded = await AsyncStorage.getItem(KEY_ONBOARDED).catch(() => null);
@@ -730,7 +732,9 @@ function AppInner() {
   }
 
   // ── 設定の末端画面（フッター非表示） ──
-  if (settingsDetail) {
+  // 「はじめての方へ」だけは設定画面の上に重ねる（消えるときに下の設定画面が現れる）
+  const introOpen = settingsDetail === 'introduction';
+  if (settingsDetail && !introOpen) {
     const back = () => setSettingsDetail(null);
     switch (settingsDetail) {
       case 'account':
@@ -750,8 +754,6 @@ function AppInner() {
         );
       case 'restore':
         return <RestoreScreen onBack={back} onRestore={restore} />;
-      case 'introduction':
-        return <IntroPreview onClose={back} />;
       case 'language':
         return <LanguageScreen onBack={back} />;
       case 'support':
@@ -782,7 +784,11 @@ function AppInner() {
   // #171430 へ自然に色が変わる継ぎ目のないクロスフェードになる。
   return (
     <View style={styles.appFadeBackdrop}>
-      <Animated.View style={[styles.root, { opacity: appFade }]}>
+      <Animated.View
+        style={[styles.root, { opacity: appFade }]}
+        accessibilityElementsHidden={introOpen}
+        importantForAccessibility={introOpen ? 'no-hide-descendants' : 'auto'}
+      >
         <View style={styles.body}>
           {/* HOME は 3D の描画が重いので、カードを眺める画面の下には残さない */}
           {tab === 'home' && !playerOpen && (
@@ -897,7 +903,10 @@ function AppInner() {
             <SettingsScreen
               onSelect={(key) => {
                 if (key === 'artist') setOverlay('artist');
-                else setSettingsDetail(key);
+                else {
+                  if (key === 'introduction') setIntroSilent(playback.isPlayingNow());
+                  setSettingsDetail(key);
+                }
               }}
               onSignOut={signOutAndRestart}
             />
@@ -939,6 +948,7 @@ function AppInner() {
         </Animated.View>
         {playerOverlay}
       </Animated.View>
+      {introOpen && <IntroPreview silent={introSilent} onClose={() => setSettingsDetail(null)} />}
       {/* 「プレイリストに追加」（リストの行の長押し・再生画面の＋から） */}
       <AddToPlaylistSheet
         target={addTarget}

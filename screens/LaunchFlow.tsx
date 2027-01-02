@@ -37,8 +37,6 @@ import {
   StatusBar,
   Modal,
   useWindowDimensions,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
   // 出口の暗転だけは reanimated ではなく RN 本体の Animated で書く（下の leave 参照）。
   // この画面は reanimated の Animated / Easing も使うので別名で取り込む。
   Animated as RNAnimated,
@@ -170,32 +168,6 @@ const PlaceholderArt: React.FC<{ w: number }> = ({ w }) => {
         <Rect x="0" y="0" width={w} height={h} fill="url(#a1)" />
         <Rect x="0" y="0" width={w} height={h} fill="url(#a2)" />
       </Svg>
-    </View>
-  );
-};
-
-// 2枚目の確定カード面（単色＋ロゴ＋調律）
-const FlatArtCard: React.FC<{ w: number }> = ({ w }) => {
-  const l = useLaunchCopy();
-  const h = w * 1.5;
-  const r = w * 0.085;
-  return (
-    <View
-      style={{
-        width: w,
-        height: h,
-        borderRadius: r,
-        overflow: 'hidden',
-        backgroundColor: '#171B3C',
-        alignItems: 'center',
-        justifyContent: 'center',
-        ...cardShadow,
-      }}
-    >
-      <Wordmark width={w * 0.55} color="#ECEEF7" opacity={0.92} />
-      <View style={{ width: 30, height: 1, marginVertical: 17, backgroundColor: 'rgba(96,206,224,0.6)' }} />
-      <UiText kind="serial" style={{ marginBottom: 7 }}>{l("調律")}</UiText>
-      <UiText kind="time" color="#60CEE0">432Hz</UiText>
     </View>
   );
 };
@@ -480,8 +452,7 @@ export const LaunchFlow: React.FC<Props> = ({
         )}
 
         {screen === 'entry' && (
-          <P0
-            entryOnly
+          <Entry
             onSignup={() => setScreen('auth')}
             onEnterApp={() => {
               // 入口の Google / Apple はチェックボックスに同意してからしか押せない
@@ -575,20 +546,15 @@ const AgreeCheckbox: React.FC<{
   );
 };
 
-// ══════════════ P0 オンボーディング ══════════════
-// 新規登録の流れでは最後の「入口」だけを出す（entryOnly）。前の 3 枚は、設定の
-// 「はじめての方へ」（IntroPreview）で見られる。
-const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: () => void; preview?: boolean; entryOnly?: boolean }> = ({
+// ══════════════ 新規登録の入口 ══════════════
+const Entry: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: () => void }> = ({
   onSignup,
   onEnterApp,
   onToLogin,
-  preview = false,
-  entryOnly = false,
 }) => {
   const l = useLaunchCopy();
   const { width } = useWindowDimensions();
   const { lang, setLang } = useI18n();
-  const [pane, setPane] = useState(0);
   const [scene, setScene] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -597,81 +563,25 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
   const [agreed, setAgreed] = useState(false);
   const [doc, setDoc] = useState<LegalDocKind | null>(null);
 
-  // 情景は 1枚目のあいだ 2.6秒ごとに切替
+  // 情景は 2.6秒ごとに切替
   useEffect(() => {
     const id = setInterval(() => setScene((v) => (v + 1) % 3), 2600);
     return () => clearInterval(id);
   }, []);
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (i !== pane) setPane(i);
-  };
-
-  const cardW = Math.min(188, width * 0.5);
-
   return (
     <View style={StyleSheet.absoluteFill}>
       <Pressable accessibilityRole="button" accessibilityLabel="日本語 / English" onPress={() => setLang(lang === 'ja' ? 'en' : 'ja')} style={{ position: 'absolute', top: 56, right: 24, zIndex: 20, padding: 12 }}><UiText kind="sub">日本語 / English</UiText></Pressable>
-      {/* 情景ウォッシュ（1枚目で見える） */}
+      {/* 情景ウォッシュ */}
       <SceneWash index={scene} />
 
       <ScrollView
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScroll}
       >
-        {!entryOnly && <>
-        {/* 1枚目｜用途 */}
-        <View style={[s.pane, { width }]}>
-          <View style={s.paneBody}>
-            <UiText kind="body">{l("世界は、すこし騒がしい。")}{'\n'}{l("だから、持ち歩ける静けさをつくりました。")}</UiText>
-            <View style={{ marginTop: 26 }}>
-              <Wordmark width={112} color={C.text} opacity={0.9} />
-            </View>
-          </View>
-        </View>
-
-        {/* 2枚目｜所有 */}
-        <View style={[s.pane, { width }]}>
-          <View style={s.stageArea}>
-            <FlatArtCard w={cardW} />
-          </View>
-          <View style={s.paneBody}>
-            <UiText kind="body">{l("一枚ずつ、手作業で周波数を調律した作品を、カードとして所有します。")}{/* p2_sub（確定文言・半角括弧） */}
-              <UiText kind="sub">{'\n'}{l("(聴き放題サービスではありません。)")}</UiText>
-            </UiText>
-          </View>
-        </View>
-
-        {/* 3枚目｜再現不能 */}
-        <View style={[s.pane, { width }]}>
-          <View style={s.trio}>
-            <View style={[s.trioCard, { opacity: 0.3, transform: [{ translateY: 10 }, { scale: 0.92 }, { rotate: '-5deg' }] }]}>
-              <PlaceholderArt w={104} />
-            </View>
-            <View style={[s.trioCard, { zIndex: 3, transform: [{ translateY: -8 }, { scale: 1.04 }] }]}>
-              <PlaceholderArt w={104} />
-            </View>
-            <View style={[s.trioCard, { opacity: 0.3, transform: [{ translateY: 10 }, { scale: 0.92 }, { rotate: '5deg' }] }]}>
-              <PlaceholderArt w={104} />
-            </View>
-          </View>
-          <View style={s.paneBody}>
-            <UiText kind="body">{l("どのカードと出会うかは、")}{'\n'}{l("その日、そのときの、めぐり合わせ。")}{'\n'}{l("一期一会を、お楽しみください。")}</UiText>
-            <View style={{ marginTop: 26, alignSelf: 'flex-end' }}>
-              <Wordmark width={112} color={C.text} opacity={0.9} />
-            </View>
-          </View>
-        </View>
-
-        </>}
-
-        {/* 4枚目｜入口 */}
         <View style={[s.pane, { width }]}>
           <View style={s.entry}>
-            {preview ? <Pressable style={[s.btn, s.btnPri]} onPress={onEnterApp}><UiText kind="button" style={s.btnLabel}>{l("戻る")}</UiText></Pressable> : <>
             <UiText kind="sub" style={s.entryLead}>{l("はじめましょう。")}</UiText>
             <AgreeCheckbox
               checked={agreed}
@@ -701,22 +611,12 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
             <Pressable onPress={onToLogin} hitSlop={8} style={{ marginTop: 8, alignSelf: 'center' }}>
               <UiText kind="button" style={s.toLoginLink}>{l("アカウントをお持ちの方はログイン")}</UiText>
             </Pressable>
-            </>}
           </View>
         </View>
       </ScrollView>
 
       {/* 規約の全文（同意チェックのリンクから） */}
       <LegalDocModal kind={doc} onClose={() => setDoc(null)} />
-
-      {/* ドット */}
-      {!entryOnly && (
-        <View style={s.dots} pointerEvents="none">
-          {[0, 1, 2, 3].map((i) => (
-            <View key={i} style={[s.dot, i === pane && s.dotOn]} />
-          ))}
-        </View>
-      )}
     </View>
   );
 };
@@ -1019,12 +919,8 @@ const s = StyleSheet.create({
   btnLabel: {},
   btnGhostLabel: { color: C.sub },
 
-  // P0
+  // 新規登録の入口
   pane: { flex: 1, paddingHorizontal: 30, justifyContent: 'flex-end' },
-  paneBody: { marginBottom: 118 },
-  stageArea: { position: 'absolute', left: 0, right: 0, top: 96, alignItems: 'center' },
-  trio: { position: 'absolute', left: 0, right: 0, top: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  trioCard: { marginHorizontal: -12 },
   entry: { marginBottom: 96, gap: 11 },
   entryLead: { marginBottom: 14, textAlign: 'center' },
   agree: { textAlign: 'center', marginTop: 6 },
@@ -1044,9 +940,6 @@ const s = StyleSheet.create({
   checkText: { flexShrink: 1 },
   toLoginLink: { color: C.cyan },
   errText: { color: C.fuji, textAlign: 'center' },
-  dots: { position: 'absolute', left: 0, right: 0, bottom: 38, flexDirection: 'row', justifyContent: 'center', gap: 9 },
-  dot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(148,152,190,0.34)' },
-  dotOn: { backgroundColor: C.cyan },
 
   // 登録後
   postRoot: { paddingHorizontal: 30, justifyContent: 'center' },
@@ -1107,4 +1000,14 @@ const s = StyleSheet.create({
 
 export default LaunchFlow;
 
-export function IntroPreview({ onClose }: { onClose: () => void }) { useHardwareBack(() => onClose()); return <View style={s.root}><P0 preview onSignup={onClose} onEnterApp={onClose} onToLogin={onClose} /></View>; }
+/**
+ * 設定の「はじめての方へ」。初めて登録する人に出すものと同じオンボーディングを、設定画面の
+ * 上に重ねて見せる。3 枚目のあとは薄れて消え、下の設定画面へ戻る。
+ * 曲の再生中（silent）はホワイトノイズを鳴らさず、曲の音の設定にも触らない。
+ */
+export function IntroPreview({ onClose, silent }: { onClose: () => void; silent: boolean }) {
+  const insets = useSafeAreaInsets();
+  useHardwareBack(() => onClose());
+  useEffect(() => () => { if (!silent) restoreAudioMode(); }, [silent]);
+  return <Onboarding insets={insets} silent={silent} onDone={onClose} />;
+}
