@@ -17,10 +17,9 @@
  * 導線は BuyButton（ホーム/コレクション）→ 本モーダル（確認1枚）→
  * 金額 or 確定ボタン → OS 課金シート、で確定。
  *
- * 表示価格は props の priceLabel（ストア取得の displayPrice）を正とし、
- * 未取得のときだけ呼び出し側が pricing.ts の formatPrice(TRACK_PRICE_JPY) に
- * フォールバックする。2500 は社内の価格定義、displayPrice は実際に課金される額で
- * 役割が違う（審査上も後者の表示が安全）。
+ * 表示価格は props の priceLabel（ストア取得の displayPrice）だけ。取れていない間は
+ * 「確認しています」と出し、固定の金額で代用しない。価格を見せるまで購入の確定は押せず、
+ * 取れなかったときの確定ボタンは価格の取り直しになる。
  *
  * ■ 本環境で確認できていないこと
  *   実機 GPU での藤色・シアン枠・待機呼吸の見え方、および OS 課金シートの
@@ -29,7 +28,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { View, Text, Image, Pressable, Modal, StyleSheet } from 'react-native';
+import { View, Text, Image, Pressable, Modal, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -39,7 +38,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { COLOR, SPACE, ANIM } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
+import type { PriceState } from '../lib/usePurchaseFlow';
+import { NIGHT } from './CreditsBackdrop';
+import { UiText, lineOf } from './text/UiText';
+import { AppPrice, fonts, useIsTablet } from './text/AppText';
 
 export type PurchaseTarget = {
   id: string;
@@ -59,6 +61,10 @@ type Props = {
   target: PurchaseTarget | null;
   state?: PurchaseModalState;
   reason?: PurchaseModalReason;
+  /** ストアの価格の状態。ready 以外では金額を出さず、購入の確定も押させない */
+  priceState?: PriceState;
+  /** 価格を取り直す（開いたときに未取得なら自動で1回、あとは「もう一度試す」） */
+  onRequestPrice?: () => void;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -85,15 +91,33 @@ export const PurchaseModal: React.FC<Props> = ({
   target,
   state = 'idle',
   reason,
+  priceState = 'loading',
+  onRequestPrice,
   onConfirm,
   onCancel,
 }) => {
   const t = useT();
+  const isTablet = useIsTablet();
+  const { fontScale } = useWindowDimensions();
   const busy = state === 'busy';
   const failed = state === 'failed';
+  const priceLabel = target?.priceLabel ?? '';
+  // 価格を見せる前に、決済の確認へ進ませない
+  const priceReady = priceState === 'ready' && !!priceLabel;
+  const priceLoading = !priceReady && priceState === 'loading';
+  const priceFailed = !priceReady && !priceLoading;
   // 再試行しても結果が変わらない状態では確定ボタン自体を出さない。
   // not_registered = ストア未登録／審査未通過、pending = 承認待ち（ユーザーに打つ手がない）。
-  const hideConfirm = (failed && reason === 'not_registered') || state === 'pending';
+  const hideConfirm =
+    (failed && reason === 'not_registered') || state === 'pending' || priceState === 'not_registered';
+
+  // 開いたときに価格が無ければ取りにいく（起動時の取得が失敗していても買えるように）
+  const targetId = target?.id;
+  useEffect(() => {
+    if (visible && targetId && !priceReady) onRequestPrice?.();
+    // 開いたとき・曲が替わったときに1回だけ。取れなかったあとは「もう一度試す」で取り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, targetId]);
 
   // 枠の呼吸（ActivityIndicator は灰色スピナーがダークトンマナから浮くため使わない）
   const borderAlpha = useSharedValue(BORDER_ALPHA_IDLE);
@@ -139,21 +163,25 @@ export const PurchaseModal: React.FC<Props> = ({
     message = t('buy.cancelled');
   } else if (state === 'pending') {
     message = t('buy.pending');
+  } else if (priceFailed) {
+    messageColor = FUJI;
+    message = priceState === 'not_registered' ? t('buy.err.notRegistered') : t('buy.err.unavailable');
   }
 
   // 確定ボタンのラベル。失敗（再試行可）は「もう一度試す」に差し替えるが、
   // 枠はシアンのまま——押させるボタンに藤色を乗せると警告に見えて押せなくなる。
   const confirmLabel = busy
     ? t('buy.busy')
-    : failed
+    : failed || priceFailed
       ? t('buy.retry')
       : t('buy.label');
+  // 価格が取れていないときの確定ボタンは、購入ではなく価格の取り直し
+  const handleConfirm = priceReady ? onConfirm : () => onRequestPrice?.();
+  const confirmDisabled = busy || priceLoading;
 
   // 閉じる側の文言。エラー／承認待ちでは「キャンセル」ではなく「閉じる」
   const cancelLabel =
     failed || state === 'pending' ? t('common.close') : t('common.cancel');
-
-  const priceLabel = target?.priceLabel ?? '';
 
   return (
     <Modal
@@ -174,18 +202,18 @@ export const PurchaseModal: React.FC<Props> = ({
             <Image source={{ uri: target.artworkUrl }} style={styles.art} resizeMode="cover" />
           )}
 
-          <Text style={styles.heading}>{t('buy.heading')}</Text>
-          <Text style={styles.title} numberOfLines={1}>{target?.title ?? ''}</Text>
+          <UiText kind="sub" style={styles.heading}>{t('buy.heading')}</UiText>
+          <UiText kind="songTitle" numberOfLines={1}>{target?.title ?? ''}</UiText>
 
           {/* 金額。確定ボタンと同一の onConfirm を呼ぶ（金額だけ別動線は作らない）。
               タップ可能のシグナルは下線ではなくヘアライン1本——下線は Web リンク的で
               世界観に合わず、文字幅いっぱいに伸びて主張が強すぎる。 */}
           <Pressable
             onPress={onConfirm}
-            disabled={busy}
+            disabled={busy || !priceReady}
             hitSlop={{ top: 6, bottom: 10, left: 24, right: 24 }}
             accessibilityRole="button"
-            accessibilityLabel={t('buy.a11yPrice', { price: priceLabel })}
+            accessibilityLabel={priceReady ? t('buy.a11yPrice', { price: priceLabel }) : priceLoading ? t('buy.priceLoading') : t('buy.priceNone')}
             style={({ pressed }) => [
               styles.priceHit,
               busy && { opacity: 0.42 },
@@ -194,9 +222,15 @@ export const PurchaseModal: React.FC<Props> = ({
           >
             {({ pressed }) => (
               <>
-                <Text style={styles.price}>{priceLabel}</Text>
+                {priceReady ? (
+                  <AppPrice value={priceLabel} />
+                ) : (
+                  <View style={[styles.priceWait, { minHeight: lineOf('price', isTablet, fontScale) }]}>
+                    <UiText kind="sub">{priceLoading ? t('buy.priceLoading') : t('buy.priceNone')}</UiText>
+                  </View>
+                )}
                 {/* 34px は「¥2,500」の文字幅より短く、下線に見せないための値 */}
-                {!busy && (
+                {!busy && priceReady && (
                   <View
                     style={[styles.hairline, pressed && { backgroundColor: HAIRLINE_ON }]}
                   />
@@ -205,13 +239,13 @@ export const PurchaseModal: React.FC<Props> = ({
             )}
           </Pressable>
 
-          <Text style={styles.note}>{t('buy.note')}</Text>
+          <UiText kind="sub" style={styles.note}>{t('buy.note')}</UiText>
 
           {/* エラー行の器。idle でも minHeight を確保して、状態が変わっても
               確定ボタンの縦位置が動かないようにする（動くと画面が跳ねて見える）。 */}
           <View style={styles.errSlot}>
             {!!message && (
-              <Text style={[styles.errText, { color: messageColor }]}>{message}</Text>
+              <UiText kind="sub" style={[styles.errText, { color: messageColor }]}>{message}</UiText>
             )}
           </View>
 
@@ -225,22 +259,26 @@ export const PurchaseModal: React.FC<Props> = ({
             >
               <Pressable
                 style={styles.confirmHit}
-                onPress={onConfirm}
-                disabled={busy}
+                onPress={handleConfirm}
+                disabled={confirmDisabled}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: confirmDisabled }}
                 accessibilityLabel={confirmLabel}
                 // 二重タップ防止は disabled が正。opacity で「押した風」に見せない
                 onPressIn={() => { pressOpacity.value = 0.7; }}
                 onPressOut={() => { pressOpacity.value = 1; }}
               >
-                <View style={styles.confirmRow}>
-                  <Text style={[styles.confirmLabel, busy && { color: BUSY_LABEL }]}>
+                {/* 価格の確認中は薄くする。外側の opacity は押下の減光が上書きするので、中身に付ける */}
+                <View style={[styles.confirmRow, priceLoading && !busy && { opacity: 0.42 }]}>
+                  <UiText kind="button" style={[styles.confirmLabel, busy && { color: BUSY_LABEL }]}>
                     {confirmLabel}
-                  </Text>
+                  </UiText>
                   {/* BuyButton の label(13/ls3) + price(11/#8FD4DE) の関係を踏襲。
                       busy と再試行では金額の副 Text を出さない。 */}
-                  {!busy && !failed && !!priceLabel && (
-                    <Text style={styles.confirmPrice}>{priceLabel}</Text>
+                  {!busy && !failed && priceReady && (
+                    <UiText kind="button" style={styles.confirmPrice}>
+                      <Text style={styles.confirmPriceNum}>{priceLabel.replace('\uFFE5', '¥')}</Text>
+                    </UiText>
                   )}
                 </View>
               </Pressable>
@@ -252,15 +290,15 @@ export const PurchaseModal: React.FC<Props> = ({
             onPress={onCancel}
             disabled={busy}
           >
-            <Text style={[styles.cancelLabel, busy && { color: BUSY_CANCEL }]}>
+            <UiText kind="button" style={[styles.cancelLabel, busy && { color: BUSY_CANCEL }]}>
               {cancelLabel}
-            </Text>
+            </UiText>
           </Pressable>
 
           {/* 復元導線は案内文のみ（タップ可能にしない）。購入確認の場から他画面へ
               遷移させると購入意図が途切れるため。復元導線が見当たらないことは
               審査の定番指摘なので、文言としては常設する。 */}
-          <Text style={styles.restoreHint}>{t('buy.restoreHint')}</Text>
+          <UiText kind="sub" style={styles.restoreHint}>{t('buy.restoreHint')}</UiText>
         </Pressable>
       </Pressable>
     </Modal>
@@ -283,7 +321,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: CARD_BORDER,
-    backgroundColor: '#1B1838',
+    backgroundColor: NIGHT.surface,
     paddingHorizontal: SPACE.lg,
     paddingTop: SPACE.lg,
     paddingBottom: SPACE.md,
@@ -297,21 +335,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 12,
   },
-  heading: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.5 },
+  heading: {},
   // 曲名はほかの画面（HOME・作品詳細・再生バナー）と同じ明朝・細字
-  title: { color: COLOR.textPrimary, fontSize: 18, letterSpacing: 1, fontFamily: JP_SERIF_FONT },
 
   priceHit: { alignItems: 'center', marginTop: 2 },
   pricePressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
-  price: {
-    color: COLOR.auraCyan,
-    fontSize: 22,
-    fontFamily: NUM_FONT, // 価格＝数字表記
-    // 太らせず大きさだけで主役にする（煽らない）。EB Garamond は Regular しか
-    // 読み込んでいないので、太字を指定すると Android で擬似的に太らされる
-    // BuyButton の price は 11px/ls1。モーダル内の金額は「読ませる値」なので字間で階層差をつける
-    letterSpacing: 1.6,
-  },
+  // 価格が出るまでの文字。高さを価格の行にそろえ、出たときに下がずれないようにする
+  priceWait: { justifyContent: 'center' },
   hairline: {
     width: 34,
     height: 1,
@@ -322,11 +352,11 @@ const styles = StyleSheet.create({
     // グロー（shadowRadius）は付けない。BuyButton が発光テキストで主役なので、
     // モーダル内の金額まで光らせると画面内に光源が2つできる。
   },
-  note: { color: DIM, fontSize: 10.5, marginBottom: 10 },
+  note: { marginBottom: 10 },
 
   // 値は LaunchFlow.tsx の errText に揃える（11.5 / lineHeight 18 / 中央）
   errSlot: { minHeight: 34, width: '100%', justifyContent: 'center' },
-  errText: { fontSize: 11.5, lineHeight: 18, textAlign: 'center', paddingHorizontal: 4 },
+  errText: { textAlign: 'center', paddingHorizontal: 4 },
 
   confirmBtn: {
     width: '100%',
@@ -339,16 +369,15 @@ const styles = StyleSheet.create({
   confirmBtnBusy: { backgroundColor: `rgba(${CYAN_RGB},0.05)` },
   confirmHit: { paddingVertical: 14, alignItems: 'center' },
   confirmRow: { flexDirection: 'row', alignItems: 'center' },
-  confirmLabel: { color: COLOR.textPrimary, fontSize: 15, letterSpacing: 1 },
-  confirmPrice: { color: PRICE_SUB, fontSize: 13, letterSpacing: 1, marginLeft: 8, fontFamily: NUM_FONT },
+  confirmLabel: {},
+  confirmPrice: { color: PRICE_SUB, marginLeft: 8 },
+  // 金額の数字は Spectral（ボタンの中なので大きさはボタンの決まりのまま）
+  confirmPriceNum: { fontFamily: fonts.spectralMedium },
 
   cancelBtn: { width: '100%', paddingVertical: 11, alignItems: 'center' },
-  cancelLabel: { color: COLOR.textSecondary, fontSize: 12.5, letterSpacing: 0.8 },
+  cancelLabel: { color: COLOR.textSecondary },
 
   restoreHint: {
-    fontSize: 10.5,
-    lineHeight: 16,
-    color: DIM,
     textAlign: 'center',
     marginTop: 2,
     paddingHorizontal: 8,

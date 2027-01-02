@@ -314,12 +314,14 @@ aspect-ratio: 2/3（列幅追従）
 
 ## TYPOGRAPHY — タイポグラフィ（確定・V4時点から更新）
 
-- **和文**：`Hiragino Mincho ProN` / `Yu Mincho` / `Noto Serif JP`（Android同梱）系明朝。OS標準・同梱不要。
-  - 全画面共通ではなく、**「明朝体」と明記された要素だけ**に当てる（カード裏タイトル・コレクションのウィッシュ曲名・ローンチ〜オンボーディングの見出し類など）。それ以外の和文は OS 既定のゴシック系のまま。
-  - 実装: `constants/fonts.ts` の `JP_SERIF_FONT`。
-- **欧文・数字**：`EB Garamond`（Google Fonts / OFL・アプリに同梱）。価格・時間・周波数・通し番号・シリアルなど**数字表記を統一**する。和文と混ざる文字列に当てても和文グリフは持たないため、数字・英字だけがこの書体になる。
-  - 実装: `constants/fonts.ts` の `NUM_FONT`。Skia 描画（魔法陣・カード裏の刻印）は RN の `fontFamily` を見ないため、`lib/skiaFonts.ts` で同じ ttf を `SkTypeface` として別途読み込む。
-- 各画面・要素ごとの正確な字号／字間／行間／色は **`tonmana_typography_reference.md`**（画面別タイポグラフィ仕様一覧）を正とする。本書はフォントファミリーの方針のみを示す。
+2026-12-30 の第2版で確定。端末まかせの明朝・ゴシックはやめ、書体をアプリに入れて iPhone と Android をそろえる。
+
+- **曲名**（日本語・英字・数字すべて）：`Noto Serif JP` Regular。曲名の中で書体を切り替えない。
+- **それ以外の画面の文字**：`Noto Sans JP` Regular（画面の題・見出し・タブ・ボタンは Medium）。
+- **金額**：`Spectral` Medium／**スリープタイマーの残り時間の数字**：`Spectral` Regular（日本語の字は無いので部品を分ける）。
+- 大きさ・行の高さ・字間・色は `components/text/AppText.tsx` の `kind` が正。画面では `<Text>` ではなく `<UiText kind="…">`（`components/text/UiText.tsx`）を使う。`style` は余白・そろえ方・決まりと違う色だけ。
+- カード裏（Skia）は `lib/skiaFonts.ts` が同じファイルを読み込む。調律陣（`StarSeal`）の飾り文字だけ EB Garamond。
+- **ロゴ「FLUX RING」** は文字で組まず `components/Wordmark.tsx`（2026-12-31 の v2）。幅だけを指定する。
 - 余白を贅沢に取る。要素を詰めない。作品（カード）間の距離を広く取る（この方針は不変）。
 
 ---

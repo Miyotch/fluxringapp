@@ -13,20 +13,35 @@ import { setAudioModeAsync } from 'expo-audio'
 
 let configured = false
 
+/** 曲を鳴らすときの設定 */
+const MUSIC_MODE = {
+  playsInSilentMode: true,
+  shouldPlayInBackground: true,
+  interruptionMode: 'doNotMix',
+  shouldRouteThroughEarpiece: false,
+} as const
+
 /** アプリ起動時に一度だけ呼ぶ（App.tsx の useEffect）。 */
 export async function configureAudioMode(): Promise<void> {
   if (configured) return
   configured = true
   try {
-    await setAudioModeAsync({
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'doNotMix',
-      shouldRouteThroughEarpiece: false,
-    })
+    await setAudioModeAsync(MUSIC_MODE)
   } catch {
     // モード設定に失敗しても再生自体は継続を優先（クラッシュさせない）
     configured = false
+  }
+}
+
+/**
+ * 曲を鳴らすときの設定へ戻す。オンボーディングの音は「消音に従う・ほかの音と混ぜる」で
+ * 鳴らしていて、部品は元へ戻さないので、終わったら必ず呼ぶ。
+ */
+export async function restoreAudioMode(): Promise<void> {
+  try {
+    await setAudioModeAsync(MUSIC_MODE)
+  } catch {
+    // 戻せなくても画面は先へ進める
   }
 }
 

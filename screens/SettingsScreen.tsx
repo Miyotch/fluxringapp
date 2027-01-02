@@ -14,6 +14,7 @@
  *   8. ボタン位置調整    （ホームのカード/下部ボタン行・ウィッシュ作品詳細の
  *                         ★/試聴/購入するの行の縦位置をスライダーで調整）
  *   9. サインアウト
+ *   ※ 7・8 は運営者にだけ出す（lib/useIsAdmin.ts。2026-12-31）
  *
  * CLAUDE.md の遷移図「アカウント / 購入の復元 → Artistのご紹介 → 言語 / サポート / 情報」
  * と同じ粒度。規約類の4点は 6.情報 の下にまとめ、退会は 1.アカウント の中に置く。
@@ -44,7 +45,9 @@ import {
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
+import { useIsAdmin } from '../lib/useIsAdmin';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
+import { UiText } from '../components/text/UiText';
 
 export type SettingsKey =
   | 'introduction'
@@ -72,6 +75,8 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
   const t = useT();
   const scrollTop = useTopInset(12); // 従来 56px（=44+12）
   const { width: screenW, height: screenH } = useWindowDimensions();
+  // 運営用の2項目は運営者にだけ出す（保存すると全員のアプリに効くため）
+  const isAdmin = useIsAdmin();
 
   const rows: Row[] = [
     { key: 'account', label: t('settings.account') },
@@ -83,8 +88,12 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
     // CREDITS は「情報」の下ではなく、利用規約・プライバシーと同じ扱いで第1階層に置く
     { key: 'thanks', label: t('settings.thanks') },
     { key: 'info', label: t('settings.info') },
-    { key: 'backgroundLayers', label: t('settings.backgroundLayers') },
-    { key: 'layoutAdjust', label: t('settings.layoutAdjust') },
+    ...(isAdmin
+      ? ([
+          { key: 'backgroundLayers', label: t('settings.backgroundLayers') },
+          { key: 'layoutAdjust', label: t('settings.layoutAdjust') },
+        ] satisfies Row[])
+      : []),
     { key: 'signout', label: t('settings.signout') },
   ];
 
@@ -97,7 +106,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
         contentContainerStyle={[styles.scroll, { paddingTop: scrollTop }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.h1}>{t('settings.title')}</Text>
+        <UiText kind="screenTitle" style={styles.h1}>{t('settings.title')}</UiText>
 
         <View style={styles.list}>
           {rows.map((row) =>
@@ -108,7 +117,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
                 onPress={onSignOut}
                 accessibilityRole="button"
               >
-                <Text style={[styles.cardLabel, styles.signoutLabel]}>{row.label}</Text>
+                <UiText kind="body" style={[styles.cardLabel, styles.signoutLabel]}>{row.label}</UiText>
               </Pressable>
             ) : (
               <Pressable
@@ -117,7 +126,7 @@ export const SettingsScreen: React.FC<Props> = ({ onSelect, onSignOut }) => {
                 onPress={() => onSelect(row.key as SettingsKey)}
                 accessibilityRole="button"
               >
-                <Text style={styles.cardLabel}>{row.label}</Text>
+                <UiText kind="body" style={styles.cardLabel}>{row.label}</UiText>
                 <Text style={styles.chevron}>›</Text>
               </Pressable>
             ),
@@ -137,7 +146,7 @@ const styles = StyleSheet.create({
     paddingBottom: 48,
   },
   // 和文＝明朝（OS標準）/ letterSpacing = fontSize×0.02
-  h1: { color: COLOR.textPrimary, fontSize: 18, letterSpacing: 0.36, marginBottom: SPACE.lg },
+  h1: { marginBottom: SPACE.lg },
 
   // カード型の一列リスト。区切り線ではなく、角丸の枠と余白で1項目ずつ独立させる
   list: { gap: 12 },
@@ -153,7 +162,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
   cardPressed: { opacity: 0.7 },
-  cardLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.28 },
+  cardLabel: {},
   chevron: { color: COLOR.textSecondary, fontSize: 16 },
   signout: { marginTop: 12, justifyContent: 'center' },
   signoutLabel: { color: COLOR.textSecondary },

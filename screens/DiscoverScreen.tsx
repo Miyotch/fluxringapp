@@ -17,12 +17,13 @@
 import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import {
   View,
-  Text,
+
   StyleSheet,
   StatusBar,
   LayoutChangeEvent,
   useWindowDimensions,
   AccessibilityInfo,
+  AppState,
   // 起動時の intro だけは reanimated ではなく RN 本体の Animated で書く
   // （PR #105 と同じ理由。launch→app の境界でワークレットを走らせない）。
   // この画面は reanimated の Animated / Easing も使うので別名で取り込む。
@@ -58,6 +59,7 @@ import { HomeStarfield } from '../components/HomeStarfield';
 import { bandAnchorBelowCard } from '../lib/homeNebulaBand';
 import { BackdropSky } from '../components/BackdropSky';
 import { BackdropImage } from '../components/BackdropImage';
+import HomeBackground from '../components/homeBackground/src/HomeBackground';
 import { useBackdropMode } from '../lib/backdropMode';
 import { BackdropVeil } from '../components/BackdropVeil';
 import { CardVeil } from '../components/CardVeil';
@@ -66,17 +68,18 @@ import {
   CardGL,
   CARD_ASPECT,
 } from '../components/CardGL';
-import { OrbitBuyButton } from '../components/OrbitBuyButton';
+import { useLowPowerMode } from 'expo-battery';
+import HomeCardButton from '../components/homeCardButton/src/HomeCardButton';
+import HomeCardButtonText from '../components/HomeCardButtonText';
 import { FavBead, FlyDot, PreviewBead, BEAD_HIT, BEAD_STEP } from '../components/FavBead';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { MarqueeText } from '../components/MarqueeText';
-import { useT } from '../lib/i18n';
+import { useT, useI18n } from '../lib/i18n';
+import { useIsWideTablet } from '../lib/responsive';
 import { prefetchArt, waitArt } from '../lib/artPrefetch';
 import { usePlaybackOptional } from '../lib/playback';
 import { PurchaseParticles } from '../components/PurchaseParticles';
 import { PURCHASE, HOME_INTRO, homeCardWidth } from '../constants/design-tokens';
-import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { useBackgroundLayersConfig } from '../lib/backgroundLayers';
 import { useLayoutAdjustConfig } from '../lib/layoutAdjust';
 import type { PurchaseController } from '../lib/usePurchaseFlow';
@@ -169,8 +172,8 @@ const PREVIEW_FADE_IN_MS = 80;
 /** カードがこれ以上傾いたら（裏返し始めたら）★を消す(度) */
 const FAV_HIDE_DEG = 6;
 /**
- * 両隣の札をフェードで出し入れする時間(ms)。スワイプが始まったら出し、
- * 札が中央に止まったら消す（2026-12-01 岡さん方針）。以前は一瞬で切り替わっていた。
+ * 両隣の札をフェードで出し入れする時間(ms)。指が画面に触れたら出し、
+ * 札が中央に止まったら消す（出すのは 2026-12-21、消すのは 2026-12-01 の岡さん方針）。
  */
 const SIDE_FADE_IN_MS = 160;
 const SIDE_FADE_OUT_MS = 240;
@@ -192,11 +195,6 @@ const CARD_PRESS_SLOP = 7;
 // これ以上傾いている間は背景（天の川・星・調律陣の光点）の時計を止める
 const SPIN_PAUSE_DEG = 2;
 
-/**
- * 曲名の行の高さ（2026-10-15）。以前は高さ 24 に固定した枠へ曲名と作家名を詰めていて、
- * 文字を大きくした端末や行の高い書体（Android の serif）では、はみ出した分が切れていた。
- */
-const TITLE_LINE_H = 28;
 /** 曲名ブロック（曲名＋作家名）の下端から、カードの上端までの間 */
 const TITLE_CARD_GAP = 26;
 /** 中央揃えの曲名ブロックの左右の余白 */
@@ -652,7 +650,10 @@ export const DiscoverScreen: React.FC<Props> = ({
   const backdropMode = useBackdropMode();
   // 'nebula'（天の川の帯）と 'clouds'（これまでの雲）はどちらも HomeStarfield が描く
   const starfield = backdropMode === 'nebula' || backdropMode === 'clouds';
-  // カード本体／下部ボタン行の縦位置の運営調整（設定→ボタン位置調整のスライダー）。
+  // 'video'（支給素材の背景）は、明るさと膜が素材に焼き込み済み。減光・粒状感・カードを
+  // 開いたときの幕を重ねず、調律陣も出さない（素材の説明書の指定）
+  const videoBackdrop = backdropMode === 'video';
+  // カード本体の縦位置の運営調整（設定→ボタン位置調整のスライダー）。ボタンはカードに付いて動く。
   // 既定値(0)では今の位置のまま変わらない。
   const layoutAdjust = useLayoutAdjustConfig();
   // カードの上端（運営調整の上下オフセット込み）。曲名ブロックはここから上に置く
@@ -674,11 +675,13 @@ export const DiscoverScreen: React.FC<Props> = ({
   // 再生バナーが出ているとき、購入ボタンの下端がバナーに掛かる分だけ上げる
   // （今の寸法では 100px の余白で足りており、ふだんは動かない）
   const BOTTOM_BASE = Math.max(BOTTOM_BASE_RAW, bottomInset + bannerInset + 12);
-  // カード下端から28pt空け、カードとボタンをひとつのまとまりにする。
+  // カード下端から36pt空けてボタンを置く（2026-12-30 の支給素材の指定。それまでは28pt）。
   // 再生バナーがある場合は、その上に収まるよう位置を制限する。
-  const BUY_H = 44;
+  // ボタンの見た目はスマホ 160×44pt、横長のタブレット 188×48pt。
+  const wideTablet = useIsWideTablet();
+  const BUY_H = wideTablet ? 48 : 44;
   const buyCenterIdeal =
-    cardCenterY + cardH / 2 + 28 + BUY_H / 2 + layoutAdjust.homeCardOffsetY;
+    cardCenterY + cardH / 2 + 36 + BUY_H / 2 + layoutAdjust.homeCardOffsetY;
   const buyCenterMax = contentH - (bannerInset > 0 ? bannerInset + 12 : 12) - BUY_H / 2;
   const BUY_TOP = Math.min(buyCenterIdeal, buyCenterMax) - BUY_H / 2;
 
@@ -806,7 +809,7 @@ export const DiscoverScreen: React.FC<Props> = ({
     return scrolling.value > 0.5 || carBusy.value > 0.5 || aProg > 0.02 ? 0 : 1;
   }, [scrolling, carBusy, cardRotation]);
   // カードを出さないビルドではフロートの消費者が居ないので、フレームコールバックごと止める
-  const floatY = useIdleFloat(damp, !DEBUG_BACKDROP_ONLY && !starfield, 3);
+  const floatY = useIdleFloat(damp, !DEBUG_BACKDROP_ONLY && !starfield && !videoBackdrop, 3);
   // カード下の接地影（CardGround）は 2026-10-18 に撤去した。影の代わりに
   // カード外周の 1pt の縁取り（CardSurface の (d)）で輪郭を出す（岡さん指定）。
 
@@ -1448,13 +1451,14 @@ export const DiscoverScreen: React.FC<Props> = ({
    *     あり、再描画されるのは絵柄を差し替える画面外の札だけなので、書き戻されても
    *     画面外の札が 1 フレーム消えるだけで済む
    */
-  // 両隣の札の濃さ（0〜1）。carBusy（横に動いている／寄せている間）に合わせて
-  // フェードで出し入れする。どの端末でも、止まっているときは中央の 1 枚だけ
-  // （2026-12-01 岡さん方針。タブレットで静止中も両隣を出す案は取りやめ）。
-  // 以前は carBusy の切り替わりで一瞬で出たり消えたりしていた。
+  // 両隣の札の濃さ（0〜1）。指が画面に触れた時点（scrolling）で出し、
+  // 指を離したあとも札が中央に止まるまで（carBusy）は残して、止まったらフェードで消す。
+  // どの端末でも、止まっているときは中央の 1 枚だけ。
+  // 12-01 は carBusy だけを見ていたので、指を置いただけでは出なかった（12-21 岡さん指摘）。
+  // 指を離した瞬間に消す形も試したが、寄せの途中で片側ずつ中途半端に消えて見えたので戻した
   const sideOp = useSharedValue(0);
   useAnimatedReaction(
-    () => carBusy.value > 0.5,
+    () => scrolling.value > 0.5 || carBusy.value > 0.5,
     (busy, prev) => {
       if (busy === prev) return;
       sideOp.value = withTiming(busy ? 1 : 0, {
@@ -1548,13 +1552,6 @@ export const DiscoverScreen: React.FC<Props> = ({
         runOnJS(setFavActive)(!!now);
       }
     },
-  );
-  // 購入ボタンの周回する光を回すか（1=回す）。カードを送っている間・裏返して
-  // いる間は止め、止まった角度から続きを回す（仕様 v2 §7）
-  const orbitActive = useDerivedValue<number>(() =>
-    carBusy.value < 0.5 && scrolling.value < 0.5 && Math.abs(cardRotation.value) < FAV_HIDE_DEG
-      ? 1
-      : 0,
   );
   const favLayerStyle = useAnimatedStyle(() => ({
     opacity: favVis.value,
@@ -1665,6 +1662,32 @@ export const DiscoverScreen: React.FC<Props> = ({
     purchase?.dismiss(); // 前回の失敗表示を持ち越さない
     setPurchaseTarget(shown);
   }, [shown, isOwned, purchase]);
+
+  // カード下のボタン：所有済みはマイリストのそのカードへ、未購入は購入の確認へ
+  const onBuyButtonPress = useCallback(() => {
+    if (!shown) return;
+    if (isOwned(shown)) onOpenMyList?.(shown.id);
+    else handleBuy();
+  }, [shown, isOwned, onOpenMyList, handleBuy]);
+
+  // アプリが前面にある間だけ、ボタンの光を呼吸させる（発熱対策）。この画面はホームの
+  // タブを開いている間だけマウントされるので、見るのはアプリの前面・背面だけでよい
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setAppActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
+  // 端末の省電力モードでは、背景を静止画1枚にする
+  const lowPower = useLowPowerMode();
+  // 支給部品のボタンの画像は日本語の字だけ。ほかの言語では文字を重ねる版を出す
+  const { lang } = useI18n();
+  const cardButton = {
+    state: isOwned(shown) ? 'list' : 'buy',
+    active: appActive,
+    disabled: purchase?.ownershipReady === false || purchase?.state === 'busy',
+    variant: wideTablet ? 'tablet' : 'phone',
+    onPress: onBuyButtonPress,
+  } as const;
 
   // ポップアップの金額 or 確定ボタン → OS の課金シートへ。
   // ここでは所有状態も演出も動かさない。成立したかどうかは purchase.onSuccess で受ける
@@ -1895,7 +1918,10 @@ export const DiscoverScreen: React.FC<Props> = ({
       if (Math.abs(dragX.value - rest) > 0.5) return;
       dragX.value = withSequence(
         withTiming(rest - dist, { duration: 460, easing: Easing.inOut(Easing.cubic) }),
-        withDelay(140, withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 })),
+        withDelay(
+          140,
+          withSpring(rest, { ...SWIPE_SPRING, overshootClamping: false, damping: 22 }),
+        ),
       );
     })(cardW * HINT_NUDGE_R);
   }, [settleActive, dragging, scrolling, cardRotation, committedSV, dragX, cardW]);
@@ -1958,7 +1984,11 @@ export const DiscoverScreen: React.FC<Props> = ({
           pointerEvents="none"
         >
           {backdropMode === 'image' && <BackdropImage width={screenW} height={slideH} />}
-          {starfield ? (
+          {videoBackdrop ? (
+            // この画面はホームのタブを開いている間だけマウントされる。背面に回ったときの
+            // 停止は部品の側でも行う
+            <HomeBackground active={appActive} forceStill={lowPower} />
+          ) : starfield ? (
             <HomeStarfield width={screenW} height={slideH} clouds={backdropMode === 'clouds'} bandY={bandY} />
           ) : backdropMode === 'image' ? (
           <BackdropSky
@@ -2008,7 +2038,7 @@ export const DiscoverScreen: React.FC<Props> = ({
           参照の z 順どおり調律陣より上・カードより下。
           旧・減光レイヤーと粒状感レイヤーの 2 枚を 1 枚の Canvas へ統合。
           減光・粒状は空の一部なので intro の進行度は① と共有する */}
-      {slideH > 0 && (
+      {slideH > 0 && !videoBackdrop && (
         <RNAnimated.View
           style={[StyleSheet.absoluteFill, { opacity: intro.sky }]}
           pointerEvents="none"
@@ -2021,7 +2051,7 @@ export const DiscoverScreen: React.FC<Props> = ({
 
       {/* 参照 .ca-veil。カードを開くと背景だけが沈む（カードより下に置く）。
           幕そのものは静的な Canvas で、濃さはこのラッパの opacity が持つ。 */}
-      {slideH > 0 && !DEBUG_BACKDROP_ONLY && (
+      {slideH > 0 && !DEBUG_BACKDROP_ONLY && !videoBackdrop && (
         <RNAnimated.View
           style={[StyleSheet.absoluteFill, { opacity: detail }]}
           pointerEvents="none"
@@ -2098,11 +2128,11 @@ export const DiscoverScreen: React.FC<Props> = ({
             pointerEvents="none"
           >
             <MarqueeText
+              kind="songTitle"
               text={shown?.title ?? ''}
               style={styles.title}
               running
               align="center"
-              maxFontSizeMultiplier={1.4}
             />
             {/* 曲名の下の作家名は 2026-11-30 代表指示で外した（作家名はカード裏面にある） */}
           </RNAnimated.View>
@@ -2114,34 +2144,32 @@ export const DiscoverScreen: React.FC<Props> = ({
             StyleSheet.absoluteFill,
             {
               opacity: intro.bottom,
-              // bottomRise は起動 intro 専用。homeActsOffsetY は運営調整用の
-              // 静的な追加オフセット（設定→ボタン位置調整のスライダー）。
-              transform: [{ translateY: bottomRise }, { translateY: layoutAdjust.homeActsOffsetY }],
+              // bottomRise は起動 intro 専用。ボタンはカード下端から36ptに固定するので、
+              // 前のボタンに合わせた homeActsOffsetY（ボタン位置調整）は足さない
+              transform: [{ translateY: bottomRise }],
             },
           ]}
           pointerEvents="box-none"
         >
-          {/* 下部: 未購入は購入ボタン「周回する光」（仕様 v2・「購入する」だけで価格は
-              出さない）。所有済みは HOME では再生せず、マイリストへの一行だけ
-              （2026-09-25 岡さん指示）。裏返し中も位置は動かさない。 */}
+          {/* 下部: 未購入は「購入する」（価格は出さない）、所有済みは「マイリストへ」。
+              HOME では再生せず、聴く場所はマイリストにまとめる（2026-09-25 岡さん指示）。
+              裏返し中も位置は動かさない。 */}
           <View style={[styles.bottom, { top: BUY_TOP, height: BUY_H }]} pointerEvents="box-none">
-            {/* 購入ボタンと所有済みの「マイリスト」は同じ部品（形・大きさ・周回する光）。
-                買った瞬間は「購入する」が「マイリスト」へフェードで替わる */}
-            <OrbitBuyButton
-              accent="violet"
-              width={Math.round(cardW * 0.68)}
-              height={BUY_H}
-              owned={isOwned(shown)}
-              ownedLabel={t('home.myList')}
-              priceLabel={shown ? purchase?.displayPriceOf(shown.id) : undefined}
-              state={!isOwned(shown) && purchase?.state === 'busy' ? 'pending' : 'idle'}
-              active={orbitActive}
-              onPress={() => {
-                if (!shown) return;
-                if (isOwned(shown)) onOpenMyList?.(shown.id);
-                else handleBuy();
-              }}
-            />
+            {/* 光が 8 秒で呼吸するのは「購入する」だけ。買った瞬間は 450ms で「マイリストへ」に
+                替わる。key はカードの ID だけ（購入の状態を含めると、切り替わりの動きが出ない）。
+                購入済みかを確認している間と、購入の処理中は押せない */}
+            {lang === 'ja' ? (
+              // 支給部品（字・影・アイコンが画像に入っている）
+              <HomeCardButton key={shown?.id ?? 'none'} {...cardButton} />
+            ) : (
+              // 日本語以外は、字のない素材に文字を重ねる（説明書の指定）
+              <HomeCardButtonText
+                key={shown?.id ?? 'none'}
+                {...cardButton}
+                buyLabel={t('buy.label')}
+                listLabel={t('home.myList')}
+              />
+            )}
           </View>
         </RNAnimated.View>
       </View>
@@ -2156,8 +2184,8 @@ export const DiscoverScreen: React.FC<Props> = ({
       )}
 
       {/* 購入確認ポップアップ。
-          金額はストアのローカライズ価格（displayPrice）を正とし、未取得のときだけ
-          pricing.ts の ¥2,500 にフォールバックする。track.priceLabel は
+          金額はストアのローカライズ価格（displayPrice）だけを見せる。未取得のときは
+          固定の金額で代用せず、取れるまで確定を押させない。track.priceLabel は
           buyLabel()（「購入する ¥2,500」）でボタン全体のラベルなので使わない。 */}
       <PurchaseModal
         visible={purchaseTarget != null}
@@ -2166,14 +2194,15 @@ export const DiscoverScreen: React.FC<Props> = ({
             ? {
                 id: purchaseTarget.id,
                 title: purchaseTarget.title,
-                priceLabel:
-                  purchase?.displayPriceOf(purchaseTarget.id) ?? formatPrice(TRACK_PRICE_JPY),
+                priceLabel: purchase?.displayPriceOf(purchaseTarget.id),
                 artworkUrl: purchaseTarget.artworkUrl,
               }
             : null
         }
         state={purchase?.state ?? 'idle'}
         reason={purchase?.reason}
+        priceState={purchaseTarget ? purchase?.priceStateOf(purchaseTarget.id) : undefined}
+        onRequestPrice={purchase?.refreshPrices}
         onConfirm={confirmPurchase}
         onCancel={closePurchase}
       />
@@ -2233,14 +2262,8 @@ const styles = StyleSheet.create({
   // 曲名と作家名は中央揃え（2026-10-18 岡さん指定。ほかの UI がすべて中央揃えのため）。
   // 左右の余白を同じにして画面の中心に置く。縦位置は JSX 側でカードの上端から決める。
   texts: { position: 'absolute', left: TITLE_SIDE_INSET, right: TITLE_SIDE_INSET, alignItems: 'center' },
-  // .title: 18px / 字間.05em / text-shadow 0 1px 10px rgba(0,0,0,.5)
+  // 書体と大きさは kind="songTitle"（components/text/AppText.tsx）。ここは影だけ
   title: {
-    fontSize: 20,
-    lineHeight: TITLE_LINE_H,
-    letterSpacing: 0.36, // fontSize×0.02
-    color: C.text,
-    fontFamily: JP_SERIF_FONT, // 和文＝明朝（ゴシックで出ていたのを修正）
-    textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 10,

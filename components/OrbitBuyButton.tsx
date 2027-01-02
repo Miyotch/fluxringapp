@@ -27,7 +27,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import {
   Canvas,
   FillType,
@@ -50,8 +50,8 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path as SvgPath } from 'react-native-svg';
-import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing';
 import { useT } from '../lib/i18n';
+import { UiText } from './text/UiText';
 
 const W = 152;
 const H = 40;
@@ -82,7 +82,6 @@ type Props = {
   owned?: boolean;
   /** 所有済みのとき ▶ の代わりに出す文字（ホームの「マイリスト」。2026-10-19 岡さん指定） */
   ownedLabel?: string;
-  priceJpy?: number;
   /** ストア取得のローカライズ表示価格。読み上げにだけ使う（ボタンには出さない） */
   priceLabel?: string;
   /** pending=購入シート表示中・決済処理中 / unavailable=商品情報が取れない。どちらも押せない */
@@ -112,7 +111,6 @@ export const OrbitBuyButton: React.FC<Props> = ({
   height = H,
   owned = false,
   ownedLabel,
-  priceJpy = TRACK_PRICE_JPY,
   priceLabel,
   state = 'idle',
   active,
@@ -130,7 +128,6 @@ export const OrbitBuyButton: React.FC<Props> = ({
     return { outer, ring };
   }, [W, H, R]);
   const t = useT();
-  const price = priceLabel ?? formatPrice(priceJpy);
   const disabled = state !== 'idle';
 
   const [reduced, setReduced] = useState(false);
@@ -244,7 +241,7 @@ export const OrbitBuyButton: React.FC<Props> = ({
       accessibilityRole="button"
       accessibilityState={{ disabled, busy: state === 'pending' }}
       accessibilityLabel={
-        owned ? (ownedLabel ? t('buy.ownedA11y', { label: ownedLabel }) : t('buy.play')) : t('buy.a11yPrice', { price })
+        owned ? (ownedLabel ? t('buy.ownedA11y', { label: ownedLabel }) : t('buy.play')) : priceLabel ? t('buy.a11yPrice', { price: priceLabel }) : t('buy.label')
       }
     >
       <Animated.View
@@ -252,9 +249,9 @@ export const OrbitBuyButton: React.FC<Props> = ({
       >
         {canvas}
         <Animated.View style={[styles.center, { opacity: labelOpacity }]} pointerEvents="none">
-          <Text style={styles.label} numberOfLines={1}>
+          <UiText kind="button" style={styles.label} numberOfLines={1}>
             {t('buy.label')}
-          </Text>
+          </UiText>
         </Animated.View>
         <Animated.View style={[styles.center, { opacity: swap }]} pointerEvents="none">
           {ownedLabel ? (
@@ -262,9 +259,9 @@ export const OrbitBuyButton: React.FC<Props> = ({
             // だけでは、持っている曲か・買うボタンかが形から読めなかった）
             <View style={styles.ownedRow}>
               <CheckGlyph />
-              <Text style={styles.label} numberOfLines={1}>
+              <UiText kind="button" style={styles.label} numberOfLines={1}>
                 {ownedLabel}
-              </Text>
+              </UiText>
             </View>
           ) : (
             <PlayGlyph />
@@ -291,9 +288,6 @@ const styles = StyleSheet.create({
   // 11pt・細字・字間 0.28em。末尾の字間ぶん左にも同じ余白を置いて中央に見せる
   ownedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: {
-    fontSize: 11,
-    fontWeight: '300',
-    letterSpacing: 3.08,
     paddingLeft: 3.08,
     color: INK,
   },

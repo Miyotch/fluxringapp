@@ -16,28 +16,25 @@ import { View, Text, Pressable, StyleSheet, Platform, Animated, Easing } from 'r
 import { COLOR } from '../constants/design-tokens';
 import { useT } from '../lib/i18n';
 import { useBottomInset } from '../lib/safeArea';
-import {
-  TabHomeIcon,
-  TabCollectionIcon,
-  TabMediaIcon,
-  TabSettingsIcon,
-  LockIcon,
-} from './icons';
+import { LockIcon } from './icons';
 import { TabTopIndicator } from './TabGlow';
+import FooterIcon, { type FooterIconName } from './footerIcon/src/FooterIcon';
+import { useIsWideTablet } from '../lib/responsive';
+import { UiText } from './text/UiText';
 
 export type TabKey = 'home' | 'collection' | 'vip' | 'media' | 'settings';
 
-type TabIcon = React.FC<{ size?: number; color?: string }>;
-type TabDef = { key: TabKey; labelKey: string; Icon?: TabIcon; glyph?: string };
+type TabDef = { key: TabKey; labelKey: string; icon?: FooterIconName; glyph?: string };
 
-// アイコンは assets/icons/tab_*.svg を icons.tsx へ移植したもの。
+// 4 タブの絵は画像（components/footerIcon。2026-12-30 の支給素材）。選んでいない
+// タブは線の絵、選んでいるタブは塗りの絵で、色は画像に入っている（tintColor は付けない）。
 // VIP は未成約時、他タブと同じ大きさの南京錠1つに差し替える（重ねバッジは廃止）。
 // 成約後（vipLocked=false）は従来どおりグリフ（✦）のまま。
 const TABS: TabDef[] = [
-  { key: 'home',       labelKey: 'tab.home',       Icon: TabHomeIcon },
-  { key: 'collection', labelKey: 'tab.collection', Icon: TabCollectionIcon },
-  { key: 'media',      labelKey: 'tab.media',      Icon: TabMediaIcon },
-  { key: 'settings',   labelKey: 'tab.settings',   Icon: TabSettingsIcon },
+  { key: 'home',       labelKey: 'tab.home',       icon: 'home' },
+  { key: 'collection', labelKey: 'tab.collection', icon: 'playlist' },
+  { key: 'media',      labelKey: 'tab.media',      icon: 'media' },
+  { key: 'settings',   labelKey: 'tab.settings',   icon: 'settings' },
 ];
 
 // タップの余白。iPhone は画面の端（ベゼル／ホームインジケータ）ぎりぎりまで
@@ -47,6 +44,9 @@ const TAB_HIT_SLOP =
   Platform.OS === 'ios'
     ? { top: 6, bottom: 0, left: 0, right: 0 }
     : { top: 8, bottom: 8, left: 8, right: 8 };
+
+/** 選んでいるタブの字の色（フォント対応リスト第2版）。選んでいない色は kind="tab" の決まり */
+const TAB_ON = '#5FCFE0';
 
 type FooterProps = {
   active: TabKey;
@@ -90,6 +90,8 @@ export const Footer: React.FC<FooterProps> = ({
   }, [pulseKey, pulse]);
   // ホームインジケータ（34pt）を避ける。従来の固定値を下回らないようにする。
   const padBottom = useBottomInset(Platform.OS === 'ios' ? 20 : 12);
+  // 絵の大きさ：スマホ 24pt、横長のタブレット 26pt（箱 glyphWrap は 40×32 のまま）
+  const iconVariant = useIsWideTablet() ? 'tablet' : 'phone';
   return (
     <View style={[styles.bar, transparent && styles.barTransparent, { paddingBottom: padBottom }]}>
       {/* タブ上端のシアンのインジケータ（v99 .tb.on::before 相当）。タブと同じ
@@ -108,19 +110,6 @@ export const Footer: React.FC<FooterProps> = ({
         // .tb: OFF #9498BE / ON・VIP #60CEE0（星雲の縁取りと同じシアン）。
         const tint = isActive || isVip ? COLOR.auraCyan : COLOR.textSecondary;
 
-        // アイコンの発光（.tb.on svg drop-shadow 相当）。RN の View shadow は
-        // アルファ形状に沿う影を落とすため、SVG の細線にも馴染む。
-        // iOS のみ有効（Android の View shadow は色付き指定に対応しない）。
-        const iconGlowStyle =
-          isActive && !isVip && Platform.OS === 'ios'
-            ? {
-                shadowColor: COLOR.auraCyan,
-                shadowOpacity: 0.45,
-                shadowRadius: 6,
-                shadowOffset: { width: 0, height: 0 },
-              }
-            : null;
-
         return (
           <Pressable
             key={tab.key}
@@ -134,12 +123,11 @@ export const Footer: React.FC<FooterProps> = ({
             <Animated.View
               style={[
                 styles.glyphWrap,
-                iconGlowStyle,
                 tab.key === 'collection' && { transform: [{ scale: pulse }] },
               ]}
             >
-              {tab.Icon ? (
-                <tab.Icon size={22} color={tint} />
+              {tab.icon ? (
+                <FooterIcon name={tab.icon} focused={isActive} variant={iconVariant} />
               ) : isVip && vipLocked ? (
                 <LockIcon size={22} color={tint} />
               ) : (
@@ -150,13 +138,9 @@ export const Footer: React.FC<FooterProps> = ({
                   同じ COLOR.badge。既読になれば消える。 */}
               {tab.key === 'media' && mediaUnread && <View style={styles.unreadBadge} />}
             </Animated.View>
-            <Text
-              style={[styles.label, { color: tint }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
+            <UiText kind="tab" color={isActive ? TAB_ON : undefined} adjustsFontSizeToFit>
               {t(tab.labelKey)}
-            </Text>
+            </UiText>
           </Pressable>
         );
       })}
@@ -174,8 +158,9 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 28 : 12,
     paddingHorizontal: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLOR.border,
-    backgroundColor: 'rgba(11,10,23,0.96)',
+    // HOME の透けるフッター（barTransparent を藍色の背景に重ねた見え方）と同じ色・線にそろえる
+    borderTopColor: 'rgba(154,149,175,0.16)',
+    backgroundColor: '#080C20',
   },
   // HOMEの星空を残しながら、ナビゲーションの輪郭を薄く整える
   barTransparent: {
@@ -225,12 +210,6 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 3.5,
     backgroundColor: COLOR.badge,
-  },
-  // .tb: 4 タブになって幅に余裕ができたので 9px → 10px（2026-10-14）。字間 .12em はそのまま
-  label: {
-    fontSize: 9.5,
-    fontWeight: '400',
-    letterSpacing: 0.6,
   },
 });
 

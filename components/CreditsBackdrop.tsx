@@ -11,9 +11,19 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Svg, { Defs, RadialGradient as SvgRadial, Stop, Rect, Circle } from 'react-native-svg';
 
+// 地の藍色。ホームの背景（homeBackground の still@3x.png）の、星雲がかからない部分から測った色。
+// 3つのオーラの色と濃さは変えない。
+export const NIGHT = {
+  center: '#0E163B',
+  mid: '#0A1134',
+  edge: '#080C2A',
+  /** 背景より手前に出る面（購入確認・下から出るシート） */
+  surface: '#111A42',
+} as const;
+
 export const CR = {
   page: '#0E0C20',
-  deepest: '#05040c',
+  deepest: NIGHT.edge,
   text: '#ECEEF7',
   sub: '#9498BE',
   tertiary: 'rgba(236, 238, 247, 0.30)',
@@ -27,9 +37,9 @@ export const CreditsBackdrop: React.FC<{ w: number; h: number }> = ({ w, h }) =>
     <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
       <Defs>
         <SvgRadial id="crbg" cx="50%" cy="0%" r="85%">
-          <Stop offset="0.28" stopColor="#15132e" />
-          <Stop offset="0.55" stopColor="#0c0a1f" />
-          <Stop offset="1" stopColor="#07060f" />
+          <Stop offset="0.28" stopColor={NIGHT.center} />
+          <Stop offset="0.55" stopColor={NIGHT.mid} />
+          <Stop offset="1" stopColor={NIGHT.edge} />
         </SvgRadial>
       </Defs>
       <Rect x={0} y={0} width={w} height={h} fill="url(#crbg)" />

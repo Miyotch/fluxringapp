@@ -29,8 +29,8 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
+
+
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -50,12 +50,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useI18n, useT } from '../lib/i18n';
 import { useBottomInset, useTopInset } from '../lib/safeArea';
-import { JP_SERIF_FONT, NUM_FONT } from '../constants/fonts';
 import { usePlaybackOptional } from '../lib/playback';
 import { formatDuration, sumDurations, useDurations } from '../lib/durations';
 import Svg, { Defs, LinearGradient as SvgLinear, Rect, Stop } from 'react-native-svg';
-import { CreditsBackdrop } from './CreditsBackdrop';
+import { CR, CreditsBackdrop } from './CreditsBackdrop';
 import { PauseMark, PlayMark } from './icons';
+import { UiText, UiTextInput } from './text/UiText';
 
 /** 1 行の高さ（サムネ 66 ＋ 上下 8） */
 const ROW_H = 82;
@@ -192,16 +192,16 @@ const Row: React.FC<{
           accessibilityLabel={t(picked ? 'playlist.unpick' : 'playlist.pick', { title: item.title })}
         >
           <View style={styles.rowText}>
-            <Text style={[styles.rowTitle, current && styles.rowTitleOn]} numberOfLines={1}>
+            <UiText kind="songTitleList" style={[styles.rowTitle, current && styles.rowTitleOn]} numberOfLines={1}>
               {item.title}
-            </Text>
+            </UiText>
             {!!sub && (
-              <Text style={styles.rowSub} numberOfLines={1}>
+              <UiText kind="serial" style={styles.rowSub} numberOfLines={1}>
                 {sub}
-              </Text>
+              </UiText>
             )}
           </View>
-          {duration != null && <Text style={styles.dur}>{formatDuration(duration)}</Text>}
+          {duration != null && <UiText kind="time">{formatDuration(duration)}</UiText>}
           <PickMark on={picked} />
         </View>
       </GestureDetector>
@@ -421,7 +421,7 @@ export const PlaylistEditor: React.FC<Props> = ({
         <Animated.View entering={FadeIn.duration(260)} style={[styles.page, { paddingTop: padTop }]}>
           <View style={styles.head}>
             <Pressable onPress={onCancel} hitSlop={10} accessibilityRole="button">
-              <Text style={styles.headBtn}>{t('playlist.cancel')}</Text>
+              <UiText kind="button" style={styles.headBtn}>{t('playlist.cancel')}</UiText>
             </Pressable>
             <Pressable
               onPress={done}
@@ -430,14 +430,15 @@ export const PlaylistEditor: React.FC<Props> = ({
               accessibilityRole="button"
               accessibilityState={{ disabled: !canDone }}
             >
-              <Text style={[styles.headBtn, styles.headDone, !canDone && styles.headDoneOff]}>
+              <UiText kind="button" style={[styles.headBtn, styles.headDone, !canDone && styles.headDoneOff]}>
                 {t('playlist.done')}
-              </Text>
+              </UiText>
             </Pressable>
           </View>
 
           <View style={styles.top}>
-            <TextInput
+            <UiTextInput
+              kind="screenTitle"
               value={name}
               onChangeText={setName}
               placeholder={t('playlist.newNamePlaceholder')}
@@ -451,7 +452,7 @@ export const PlaylistEditor: React.FC<Props> = ({
               accessibilityLabel={t('playlist.name')}
             />
             <View style={[styles.rule, focused && styles.ruleOn]} />
-            <Text style={[styles.meta, inList.length > 0 && styles.metaOn]}>{metaText}</Text>
+            <UiText kind="sub" style={[styles.meta, inList.length > 0 && styles.metaOn]}>{metaText}</UiText>
           </View>
 
           <View style={styles.list}>
@@ -470,10 +471,10 @@ export const PlaylistEditor: React.FC<Props> = ({
             {isEdit ? (
               <>
                 {inList.length > 0 && (
-                  <Text style={styles.label}>
+                  <UiText kind="sectionTitle" style={styles.label}>
                     {t('playlist.inList')}
                     {inList.length > 1 ? `　${t('playlist.dragHint')}` : ''}
-                  </Text>
+                  </UiText>
                 )}
                 {inList.map((item, i) => (
                   <DragRow
@@ -490,7 +491,7 @@ export const PlaylistEditor: React.FC<Props> = ({
                     {rowFor(item, draftOrder)}
                   </DragRow>
                 ))}
-                {rest.length > 0 && <Text style={styles.label}>{t('playlist.addable')}</Text>}
+                {rest.length > 0 && <UiText kind="sectionTitle" style={styles.label}>{t('playlist.addable')}</UiText>}
                 {rest.map((item) => (
                   <View key={item.id} style={styles.plainRow}>
                     {rowFor(item, ownedOrder)}
@@ -512,9 +513,9 @@ export const PlaylistEditor: React.FC<Props> = ({
                 onPress={() => (deleteArmed ? onDelete() : setDeleteArmed(true))}
                 accessibilityRole="button"
               >
-                <Text style={styles.deleteText}>
+                <UiText kind="button" style={styles.deleteText}>
                   {deleteArmed ? t('playlist.deleteSure') : t('playlist.delete')}
-                </Text>
+                </UiText>
               </Pressable>
             )}
           </ScrollView>
@@ -540,7 +541,7 @@ export const PlaylistEditor: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0E0C20' },
+  root: { flex: 1, backgroundColor: CR.deepest },
   page: { flex: 1 },
   head: {
     flexDirection: 'row',
@@ -549,30 +550,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
   },
-  headBtn: { color: C.sub, fontSize: 15, letterSpacing: 0.9, paddingVertical: 8 },
+  headBtn: { color: C.sub, paddingVertical: 8 },
   headDone: { color: C.cyan },
   headDoneOff: { opacity: 0.3 },
   top: { paddingHorizontal: 22, paddingTop: 18 },
   // 名前: 下線だけの大きな入力欄（ゴシック・細字）
   name: {
-    color: C.text,
-    fontSize: 26,
-    fontWeight: '300',
-    letterSpacing: 1.5,
     paddingTop: 6,
     paddingBottom: 10,
     paddingHorizontal: 0,
   },
   rule: { height: 1, backgroundColor: C.line },
   ruleOn: { backgroundColor: 'rgba(96,206,224,0.7)' },
-  meta: { color: C.faint, fontSize: 12, letterSpacing: 0.7, lineHeight: 30, fontVariant: ['tabular-nums'] },
+  meta: {},
   metaOn: { color: 'rgba(236,238,247,0.8)' },
   list: { flex: 1, marginTop: 4 },
   listScroll: { flex: 1 },
   listEdge: { position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: 'transparent' },
   listEdgeOn: { backgroundColor: C.line },
   listFade: { position: 'absolute', left: 0, top: 1 },
-  label: { color: C.faint, fontSize: 11, letterSpacing: 1.6, marginTop: 14, marginBottom: 2, paddingHorizontal: 22 },
+  label: { marginTop: 14, marginBottom: 2, paddingHorizontal: 22 },
   plainRow: { height: ROW_H, justifyContent: 'center' },
   // 並べ替えられる行。高さを固定して、指の移動量から落とす位置を決める
   dragRow: { height: ROW_H, justifyContent: 'center' },
@@ -596,10 +593,9 @@ const styles = StyleSheet.create({
   pick: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'stretch' },
   rowText: { flex: 1, minWidth: 0, justifyContent: 'center' },
   // 上＝曲名（明朝）／下＝シリアル · 作家名（新規・編集とも同じ。2026-10-19 岡さん指定）
-  rowTitle: { color: C.text, fontSize: 17, letterSpacing: 0.7, fontFamily: JP_SERIF_FONT },
+  rowTitle: {},
   rowTitleOn: { color: C.cyanSoft },
-  rowSub: { color: C.faint, fontSize: 11, letterSpacing: 1.4, marginTop: 4, fontFamily: NUM_FONT },
-  dur: { color: C.faint, fontSize: 12, letterSpacing: 0.5, fontFamily: NUM_FONT },
+  rowSub: { marginTop: 4 },
   mark: {
     width: 26,
     height: 26,
@@ -623,7 +619,7 @@ const styles = StyleSheet.create({
   plusH: { position: 'absolute', width: 9, height: 1, backgroundColor: C.sub },
   plusV: { position: 'absolute', width: 1, height: 9, backgroundColor: C.sub },
   delete: { marginTop: 28, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18 },
-  deleteText: { color: C.danger, fontSize: 13, letterSpacing: 0.5 },
+  deleteText: { color: C.danger },
 });
 
 export default PlaylistEditor;

@@ -1,6 +1,7 @@
 /**
  * backdropMode.ts — ホーム背景の見比べ用スイッチ（端末ごと・AsyncStorage）
  * ------------------------------------------------------------------
+ *   'video'  … 支給素材の背景（components/homeBackground。星雲の動画＋星の画像）。既定
  *   'sky'    … 従来（BackdropSky の地色＋天の川＋星）
  *   'image'  … assets の青雲画像を敷き、その上に星・調律陣などを重ねる
  *   'nebula' … 天の川の帯（HomeNebulaBand。公式サイト冒頭の試作と同じ星雲）＋星
@@ -13,11 +14,12 @@
 import { useEffect, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
-export type BackdropMode = 'sky' | 'image' | 'orbit' | 'nebula' | 'clouds'
+export type BackdropMode = 'video' | 'sky' | 'image' | 'orbit' | 'nebula' | 'clouds'
 
-const STORAGE_KEY = 'fr.backdropMode.starfieldPreview.v4'
+// 既定を 'video' に替えたので v5 へ。前の見比べで選んだ値は引き継がない
+const STORAGE_KEY = 'fr.backdropMode.starfieldPreview.v5'
 
-let current: BackdropMode = 'nebula'
+let current: BackdropMode = 'video'
 let loaded = false
 const listeners = new Set<(m: BackdropMode) => void>()
 
@@ -26,7 +28,7 @@ const load = () => {
   loaded = true
   AsyncStorage.getItem(STORAGE_KEY)
     .then((v) => {
-      if (v === 'image' || v === 'sky' || v === 'orbit' || v === 'nebula' || v === 'clouds') {
+      if (v === 'video' || v === 'image' || v === 'sky' || v === 'orbit' || v === 'nebula' || v === 'clouds') {
         current = v
         listeners.forEach((l) => l(current))
       }

@@ -25,7 +25,8 @@ import {
 import { ArtworkCard } from '../components/ArtworkCard';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
 import { useTopInset } from '../lib/safeArea';
-import { JP_SERIF_FONT } from '../constants/fonts';
+import { useHardwareBack } from '../lib/useHardwareBack';
+import { UiText } from '../components/text/UiText';
 
 export type StoryData = {
   trackId: string;
@@ -47,6 +48,7 @@ type Props = {
 
 export const StoryScreen: React.FC<Props> = ({ data, onBack, onOpenArtist }) => {
   const backTop = useTopInset(8); // 従来 52px（=44+8）
+  useHardwareBack(() => onBack());
   // 調律素材は最大8個・1行最大4つ（2段固定）
   const materials = data.materials.slice(0, 8);
 
@@ -72,22 +74,22 @@ export const StoryScreen: React.FC<Props> = ({ data, onBack, onOpenArtist }) => 
             glow2={data.glowColor2}
             inset={5}
           />
-          <Text style={styles.title} numberOfLines={2}>{data.title}</Text>
+          <UiText kind="songTitle" style={styles.title} numberOfLines={2}>{data.title}</UiText>
         </View>
 
         {/* ② Story（フロスト枠・短文でも固定高さ・縦中央寄せ） */}
         <View style={[styles.frost, styles.storyFrost]}>
-          <Text style={styles.sectionLabel}>Story</Text>
-          <Text style={styles.storyBody}>{data.story}</Text>
+          <UiText kind="sectionTitle" style={styles.sectionLabel}>Story</UiText>
+          <UiText kind="body">{data.story}</UiText>
         </View>
 
         {/* ③ 調律素材（フロスト枠・最大8個 2段固定・提示のみ＝効能を書かない） */}
         <View style={[styles.frost, styles.materialFrost]}>
-          <Text style={styles.sectionLabel}>調律素材</Text>
+          <UiText kind="sectionTitle" style={styles.sectionLabel}>調律素材</UiText>
           <View style={styles.chips}>
             {materials.map((m, i) => (
               <View key={`${m}-${i}`} style={styles.chip}>
-                <Text style={styles.chipText}>{m}</Text>
+                <UiText kind="meta">{m}</UiText>
               </View>
             ))}
           </View>
@@ -98,10 +100,10 @@ export const StoryScreen: React.FC<Props> = ({ data, onBack, onOpenArtist }) => 
           style={[styles.frost, styles.artistFrost]}
           onPress={() => onOpenArtist(data.artistId)}
         >
-          <Text style={styles.sectionLabel}>Artist</Text>
+          <UiText kind="sectionTitle" style={styles.sectionLabel}>Artist</UiText>
           <View style={styles.artistRow}>
             <View style={styles.artistAvatar} />
-            <Text style={styles.artistName}>{data.artistName}</Text>
+            <UiText kind="meta" style={styles.artistName}>{data.artistName}</UiText>
             <Text style={styles.artistChevron}>›</Text>
           </View>
         </Pressable>
@@ -130,11 +132,6 @@ const styles = StyleSheet.create({
   title: {
     marginTop: 14,
     textAlign: 'center',
-    color: COLOR.textPrimary,
-    fontSize: 20,
-    lineHeight: 28,
-    letterSpacing: 1.2,
-    fontFamily: JP_SERIF_FONT,
   },
   frost: {
     borderRadius: RADIUS.lg,
@@ -144,14 +141,10 @@ const styles = StyleSheet.create({
     padding: SPACE.md,
   },
   sectionLabel: {
-    color: COLOR.auraCyan,
-    fontSize: 11,
-    letterSpacing: 1.5,
     marginBottom: SPACE.sm,
   },
   // Story は短文でも固定高さ・縦中央寄せ（調律素材/Artist を押し下げない）
   storyFrost: { minHeight: 140, justifyContent: 'center' },
-  storyBody: { color: COLOR.textPrimary, fontSize: 14, lineHeight: 24, letterSpacing: 0.3 },
   materialFrost: {},
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.sm },
   chip: {
@@ -162,7 +155,6 @@ const styles = StyleSheet.create({
     borderColor: COLOR.border,
     backgroundColor: 'rgba(58,61,114,0.25)',
   },
-  chipText: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.3 },
   artistFrost: {},
   artistRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   artistAvatar: {
@@ -173,7 +165,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLOR.border,
   },
-  artistName: { flex: 1, color: COLOR.textPrimary, fontSize: 15, letterSpacing: 0.5 },
+  artistName: { flex: 1 },
   artistChevron: { color: COLOR.textSecondary, fontSize: 20 },
 });
 

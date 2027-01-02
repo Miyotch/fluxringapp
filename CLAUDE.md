@@ -106,7 +106,7 @@
 
 | ファイル | 画面 | 役割 |
 |----------|------|------|
-| `OnboardingScreen.tsx` | P0 | 情景3枚の横スワイプ → サインアップ/ログイン |
+| `LaunchFlow.tsx` | P0 | 起動〜入口。**初めて登録する人だけ**、ログイン画面の上に支給のオンボーディング3枚（`components/onboarding/`）を重ねる（条件＝端末に `fr.onboardingDone` が無く未ログイン。印は登録・ログインの成功で付く）。ログアウトした人には出ない。終わったら `restoreAudioMode()` で音の設定を戻す |
 | `AuthScreen.tsx` | — | サインアップ / ログイン（メール・Google・Apple） |
 | `DiscoverScreen.tsx` | P2 | ハブ。横スワイプ曲切替・試聴・購入トランジション。起動後1回だけ intro（暗転→星空→調律陣→カード→文字の順に点灯。定数は `HOME_INTRO`）|
 | `StoryScreen.tsx` | P2.1 | サムネ→Story→調律素材→Artist（フロスト分離・固定位置） |
@@ -122,7 +122,7 @@
 **読み物4点（CREDITS / 利用規約 / プライバシーポリシー / 特商法）の文面は Firestore の `legal_docs/{credits|terms|privacy|tokushoho}` に置く**（2026-11-17）。`{ ja: 中身, en?: 中身, published, version, effectiveAt, updatedAt }`。中身の形と読み込みは `lib/legalDocs.ts`（`useLegalDoc`）。書き換えは管理画面から（アプリに編集機能は無い）。CREDITS の各エントリは `{ role, name, hero?, order? }`。`order`（数字）があれば小さい順、無い項目はその後ろに配列の順で並ぶ。上部の大きな枠は `hero: true` の人（無ければ先頭）。同じ役職は1行にまとまる。読めない・形が崩れている・`published: false` のときはアプリ同梱の `constants/legalDocs.json` を出す。初期投入は `node scripts/seed-legal-docs.mjs <サービスアカウント.json> --write`（既にあるドキュメントは `--force` を付けない限り上書きしない）。
 
 **利用規約・プライバシーポリシーの同意**（2026-11-30。`lib/termsConsent.ts`）。必要な版は `legal_docs/{terms|privacy}.version`、本人の同意は `users/{uid}.termsConsent = { terms, privacy, agreedAt, source }`（履歴は `users/{uid}/consents/{自動ID}` に積む）。端末（AsyncStorage）には持たない。
-- 新規: P0 4枚目の「利用規約とプライバシーポリシーに同意します」チェックボックス。チェックするまで 新規作成 / Google / Apple は押せない。認証できたら `source: 'signup'` で記録
+- 新規: 「新規登録」から入る入口の「利用規約とプライバシーポリシーに同意します」チェックボックス。チェックするまで 新規作成 / Google / Apple は押せない。認証できたら `source: 'signup'` で記録
 - 既存: アプリ本体に入っているあいだ、同意した版が `version` より古い（または記録が無い）と `components/TermsConsentDialog.tsx` を重ねる。閉じられない（同意して続ける／同意しない→サインアウト）。改定の要点は `legal_docs/{id}.changes = { ja: string[], en?: string[] }`、施行日は `effectiveAt`
 - 再同意を求めたいときだけ管理画面で `version` を上げる（誤字修正などでは上げない）。同梱の文面の版は `BUNDLED_CONSENT_VERSIONS`（= 1）
 

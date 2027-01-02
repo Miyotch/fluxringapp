@@ -21,10 +21,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { useFonts } from 'expo-font';
 import { configureAudioMode } from './lib/audio';
-import { APP_FONTS } from './constants/fonts';
-import { loadNumTypeface, loadJapaneseTypeface } from './lib/skiaFonts';
+import { loadNumTypeface, loadCardTypefaces } from './lib/skiaFonts';
 import { LanguageProvider, useT } from './lib/i18n';
 import { onUserChanged, deleteAccount, signOut, restoreSession } from './lib/firebaseAuth';
 import { usePurchaseFlow } from './lib/usePurchaseFlow';
@@ -41,12 +39,14 @@ import { ViewerTransition } from './components/ViewerTransition';
 import { AddToPlaylistSheet, type AddTarget } from './components/AddToPlaylistSheet';
 import type { CardOrigin } from './components/CardAfterimage';
 import { ToastHost, showToast } from './lib/toast';
+import { useHardwareBack } from './lib/useHardwareBack';
 import { shuffle } from './lib/shuffle';
 import { prefetchArtwork } from './constants/artwork';
 import { prefetchArt } from './lib/artPrefetch';
 import { ANIM, HOME_INTRO } from './constants/design-tokens';
 
 import { Footer, TabKey } from './components/Footer';
+import { PLAYLIST_BACKGROUND } from './components/PlaylistBackdrop';
 import { IntroPreview, LaunchFlow, LaunchScreen } from './screens/LaunchFlow';
 import { TermsConsentDialog } from './components/TermsConsentDialog';
 import { useTermsConsentGate } from './lib/termsConsent';
@@ -93,11 +93,8 @@ const KEY_ONBOARDED = 'fr.onboardingDone';
 
 function AppInner() {
   const t = useT();
-  // 数字・欧文の EB Garamond を読み込む。読み込み前に fontFamily を当てると
-  // 一瞬だけ別書体で描かれるため、起動フローの判定と同じゲートで待つ。
-  const [fontsLoaded] = useFonts(APP_FONTS);
-  // Skia は matchFont で OS のフォントしか見ないので、魔法陣・カード裏の刻印用に
-  // 同じ ttf を SkTypeface としても読み込む（失敗しても従来の明朝で描ける）。
+  // 画面の文字の書体はアプリに埋め込み済み（app.json の expo-font）。Skia で描く調律陣と
+  // カード裏の刻印だけは、同じ ttf を SkTypeface として読み込み終わるまで待つ。
   const [skiaFontReady, setSkiaFontReady] = useState(false);
   const [phase, setPhase] = useState<Phase>('launch');
   // launch → app への切り替え直後、背景（NebulaBand等）だけ先に出て
@@ -561,9 +558,16 @@ function AppInner() {
     setTab(next);
   }, []);
 
+  // Android の「戻る」。開いている画面（設定の中・作品詳細など）は各画面が先に受ける。
+  // ここへ来るのはタブの一番上にいるときで、ホームへ戻す。ホームではアプリを閉じる
+  useHardwareBack(() => {
+    if (phase !== 'app' || tab === 'home') return false;
+    changeTab('home');
+  });
+
   // 起動時に一度だけ音声モードを設定（サイレント時再生・バックグラウンド再生）
   useEffect(() => { configureAudioMode(); }, []);
-  useEffect(() => { Promise.all([loadNumTypeface(), loadJapaneseTypeface()]).then(() => setSkiaFontReady(true)).catch(error => console.error("Card font loading failed", error)); }, []);
+  useEffect(() => { Promise.all([loadNumTypeface(), loadCardTypefaces()]).then(() => setSkiaFontReady(true)).catch(error => console.error("Card font loading failed", error)); }, []);
 
   // decideLaunch（下）から restartLaunch を呼ぶための橋。restartLaunch は decideLaunch を
   // 呼ぶので、依存を循環させないよう ref 経由にする。
@@ -635,10 +639,10 @@ function AppInner() {
   // 画面の本体。どの分岐の上にも規約の再同意ダイアログを重ねるため、
   // ここで組んでから下の return で TermsConsentDialog と並べる。
   const renderScreen = (): React.ReactElement => {
-  // ── フェーズ: 起動フロー（launch → p0 / login / app）──
+  // ── フェーズ: 起動フロー（launch → p0（オンボーディング＋ログイン）/ login / app）──
   if (phase === 'launch') {
     // 判定中・フォント読込中は背景色のみ（すぐに決まる。決まったら LaunchFlow が splash を出す）
-    if (!launchScreen || !fontsLoaded || !skiaFontReady) return <View style={styles.launchRoot} />;
+    if (!launchScreen || !skiaFontReady) return <View style={styles.launchRoot} />;
     return (
       <LaunchFlow
         initialScreen={launchScreen}
@@ -904,7 +908,7 @@ function AppInner() {
             ホームだけは下地を消して画面へかぶせる＝星空がフッターの裏まで続く。
             かぶせるぶん DiscoverScreen の描画領域が画面いっぱいになるので、
             高さを測って bottomInset として渡し、カードの位置は元のままに保つ。 */}
-        <Animated.View style={[{ opacity: footerFade }, homeFooterFloats && styles.footerFloat]}>
+        <Animated.View style={[{ opacity: footerFade }, homeFooterFloats && styles.footerFloat, tab === 'collection' && styles.footerOnPlaylist]}>
           {/* 再生バナー（0.2.0 第 2 段階）。何か流しているあいだ、どのタブでも
               フッターのすぐ上に出る。高さは HOME の購入ボタンを逃がす量に使う */}
           <NowPlayingBar
@@ -993,6 +997,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   /** ホームの透明フッター。本体の上へ重ねる（列から外す） */
   footerFloat: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // プレイリストの背景は再生バーの裏まで届かないので、バーの周りにも同じ地色を敷く
+  footerOnPlaylist: { backgroundColor: PLAYLIST_BACKGROUND },
   // 起動判定中の一瞬だけ出る空の画面。app.json の splash/backgroundColor と
   // 同じ #0E0C20 にして、ネイティブ起動画面 → この画面 → LaunchFlow の間で
   // 背景色が一瞬だけ #171430 に化けるフラッシュを防ぐ（launch_onboarding_spec 準拠）。

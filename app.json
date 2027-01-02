@@ -8,7 +8,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0E0C20",
     "newArchEnabled": true,
-    "icon": "./assets/icons/fr_icon_1024.png",
+    "icon": "./assets/icons/app/AppIcon_1024.png",
     "splash": {
       "backgroundColor": "#0E0C20",
       "resizeMode": "contain"
@@ -17,6 +17,11 @@
       "**/*"
     ],
     "ios": {
+      "icon": {
+        "light": "./assets/icons/app/AppIcon_1024.png",
+        "dark": "./assets/icons/app/AppIcon_dark_1024.png",
+        "tinted": "./assets/icons/app/AppIcon_tinted_1024.png"
+      },
       "supportsTablet": true,
       "bundleIdentifier": "com.fluxring.app",
       "usesAppleSignIn": true,
@@ -41,7 +46,9 @@
       "googleServicesFile": "./google-services.json",
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icons/fr_adaptive_1024.png",
+        "foregroundImage": "./assets/icons/app/adaptive_foreground_432.png",
+        "backgroundImage": "./assets/icons/app/adaptive_background_432.png",
+        "monochromeImage": "./assets/icons/app/adaptive_monochrome_432.png",
         "backgroundColor": "#0E0C20"
       }
     },
@@ -80,7 +87,19 @@
           "microphonePermission": false
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/NotoSansJP-Regular.ttf",
+            "./assets/fonts/NotoSansJP-Medium.ttf",
+            "./assets/fonts/NotoSerifJP-Regular.ttf",
+            "./assets/fonts/Spectral-Regular.ttf",
+            "./assets/fonts/Spectral-Medium.ttf"
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {

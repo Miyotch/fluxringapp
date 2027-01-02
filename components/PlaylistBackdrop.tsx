@@ -2,7 +2,10 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-export const PLAYLIST_BACKGROUND = '#080F1F';
+import { NIGHT } from './CreditsBackdrop';
+
+/** 地の藍色はほかの画面と共通（ホームの背景の色）。上端フェードもこの色を使うため単色にする */
+export const PLAYLIST_BACKGROUND = NIGHT.mid;
 
 /** A quiet, static field: no cloud textures, glow or animation behind the list. */
 export const PlaylistBackdrop = React.memo(function PlaylistBackdrop({ width, height }: {

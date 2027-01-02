@@ -16,15 +16,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
+
+
   View,
 } from 'react-native';
 import { useT } from '../lib/i18n';
 import { useBottomInset } from '../lib/safeArea';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import type { Playlist } from '../lib/usePlaylists';
 import { AddToListIcon } from './icons';
+import { NIGHT } from './CreditsBackdrop';
+import { UiText, UiTextInput } from './text/UiText';
 
 export type AddTarget = { id: string; title: string };
 
@@ -69,12 +70,12 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('playlist.close')} />
         <View style={[styles.sheet, { paddingBottom: bottom }]}>
           <View style={styles.grab} />
-          <Text style={styles.heading}>{t('playlist.addTo')}</Text>
-          {!!target && <Text style={styles.track} numberOfLines={1}>{`《${target.title}》`}</Text>}
+          <UiText kind="sectionTitle" style={styles.heading}>{t('playlist.addTo')}</UiText>
+          {!!target && <UiText kind="songTitleList" style={styles.track} numberOfLines={1}>{`《${target.title}》`}</UiText>}
 
           <ScrollView style={{ maxHeight: 320 }} keyboardShouldPersistTaps="handled" bounces={false}>
             {lists.length === 0 && !naming && (
-              <Text style={styles.none}>{t('playlist.noListsTitle')}</Text>
+              <UiText kind="sub" style={styles.none}>{t('playlist.noListsTitle')}</UiText>
             )}
             {lists.map((p) => {
               const inList = !!target && p.trackIds.includes(target.id);
@@ -87,8 +88,8 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
                   accessibilityState={{ checked: inList }}
                 >
                   <View style={styles.rowTexts}>
-                    <Text style={[styles.name, inList && styles.nameOn]} numberOfLines={1}>{p.name}</Text>
-                    <Text style={styles.count}>{t('playlist.count', { n: p.trackIds.length })}</Text>
+                    <UiText kind="body" style={[styles.name, inList && styles.nameOn]} numberOfLines={1}>{p.name}</UiText>
+                    <UiText kind="sub" style={styles.count}>{t('playlist.count', { n: p.trackIds.length })}</UiText>
                   </View>
                   <AddToListIcon on={inList} />
                 </Pressable>
@@ -98,7 +99,7 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
 
           {naming ? (
             <View style={styles.newRow}>
-              <TextInput
+              <UiTextInput kind="body"
                 value={name}
                 onChangeText={setName}
                 placeholder={defaultName}
@@ -114,7 +115,7 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
                 onPress={() => onCreate(name.trim() || defaultName)}
                 accessibilityRole="button"
               >
-                <Text style={styles.createText}>{t('playlist.create')}</Text>
+                <UiText kind="button" style={styles.createText}>{t('playlist.create')}</UiText>
               </Pressable>
             </View>
           ) : (
@@ -123,7 +124,7 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
               onPress={() => setNaming(true)}
               accessibilityRole="button"
             >
-              <Text style={styles.newText}>{`＋ ${t('playlist.new')}`}</Text>
+              <UiText kind="button" style={styles.newText}>{`＋ ${t('playlist.new')}`}</UiText>
             </Pressable>
           )}
 
@@ -132,7 +133,7 @@ export const AddToPlaylistSheet: React.FC<Props> = ({
             onPress={onClose}
             accessibilityRole="button"
           >
-            <Text style={styles.doneText}>{t('playlist.done')}</Text>
+            <UiText kind="button">{t('playlist.done')}</UiText>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,4,12,0.55)' },
   sheet: {
-    backgroundColor: '#16173A',
+    backgroundColor: NIGHT.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
@@ -153,34 +154,30 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(236,238,247,0.25)', marginBottom: 14 },
-  heading: { color: C.text, fontSize: 16, letterSpacing: 1, fontFamily: JP_SERIF_FONT, textAlign: 'center' },
-  track: { color: C.sub, fontSize: 12.5, marginTop: 4, marginBottom: 12, textAlign: 'center', fontFamily: JP_SERIF_FONT },
-  none: { color: C.sub, fontSize: 13, textAlign: 'center', paddingVertical: 16 },
+  heading: { textAlign: 'center' },
+  track: { marginTop: 4, marginBottom: 12, textAlign: 'center' },
+  none: { textAlign: 'center', paddingVertical: 16 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8, borderRadius: 10 },
   pressed: { backgroundColor: 'rgba(255,255,255,0.06)' },
   rowTexts: { flex: 1, minWidth: 0 },
-  name: { color: C.text, fontSize: 15, letterSpacing: 0.6, fontFamily: JP_SERIF_FONT },
+  name: {},
   nameOn: { color: C.cyan },
-  count: { color: C.sub, fontSize: 11.5, marginTop: 3 },
+  count: { marginTop: 3 },
   newBtn: { paddingVertical: 14, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 4 },
-  newText: { color: C.cyan, fontSize: 14.5, letterSpacing: 0.6 },
+  newText: { color: C.cyan },
   newRow: { flexDirection: 'row', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 4 },
   input: {
     flex: 1,
     minWidth: 0,
-    color: C.text,
-    fontSize: 16,
     borderWidth: 1,
     borderColor: C.cyan,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === 'ios' ? 10 : 6,
-    fontFamily: JP_SERIF_FONT,
   },
   createBtn: { paddingHorizontal: 18, borderRadius: 10, backgroundColor: C.cyan, justifyContent: 'center' },
-  createText: { color: '#06222A', fontSize: 14, letterSpacing: 1 },
+  createText: { color: '#06222A' },
   done: { marginTop: 8, alignSelf: 'stretch', paddingVertical: 13, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(96,206,224,0.45)', alignItems: 'center' },
-  doneText: { color: C.text, fontSize: 14, letterSpacing: 2 },
 });
 
 export default AddToPlaylistSheet;

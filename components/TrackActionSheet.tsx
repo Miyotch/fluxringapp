@@ -14,12 +14,13 @@
  */
 
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useT } from '../lib/i18n';
 import { useBottomInset } from '../lib/safeArea';
-import { JP_SERIF_FONT } from '../constants/fonts';
 import { AddToListIcon } from './icons';
+import { NIGHT } from './CreditsBackdrop';
+import { UiText } from './text/UiText';
 
 export type TrackActionTarget = { id: string; title: string; listName: string };
 
@@ -60,8 +61,8 @@ export const TrackActionSheet: React.FC<Props> = ({ target, onRemove, onAddToOth
           <View style={styles.grab} />
           {!!target && (
             <>
-              <Text style={styles.heading} numberOfLines={1}>{`《${target.title}》`}</Text>
-              <Text style={styles.sub} numberOfLines={1}>{t('playlist.inThisList', { name: target.listName })}</Text>
+              <UiText kind="songTitleList" style={styles.heading} numberOfLines={1}>{`《${target.title}》`}</UiText>
+              <UiText kind="sub" style={styles.sub} numberOfLines={1}>{t('playlist.inThisList', { name: target.listName })}</UiText>
             </>
           )}
           {rows.map((r) => (
@@ -72,7 +73,7 @@ export const TrackActionSheet: React.FC<Props> = ({ target, onRemove, onAddToOth
               accessibilityRole="button"
             >
               <View style={styles.icon}>{r.icon}</View>
-              <Text style={[styles.label, r.danger && styles.labelDanger]} numberOfLines={1}>{r.label}</Text>
+              <UiText kind="body" style={[styles.label, r.danger && styles.labelDanger]} numberOfLines={1}>{r.label}</UiText>
             </Pressable>
           ))}
           <Pressable
@@ -80,7 +81,7 @@ export const TrackActionSheet: React.FC<Props> = ({ target, onRemove, onAddToOth
             onPress={onClose}
             accessibilityRole="button"
           >
-            <Text style={styles.doneText}>{t('playlist.cancel')}</Text>
+            <UiText kind="button">{t('playlist.cancel')}</UiText>
           </Pressable>
         </View>
       </View>
@@ -92,7 +93,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,4,12,0.55)' },
   sheet: {
-    backgroundColor: '#16173A',
+    backgroundColor: NIGHT.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderWidth: 1,
@@ -101,15 +102,14 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(236,238,247,0.25)', marginBottom: 14 },
-  heading: { color: C.text, fontSize: 16, letterSpacing: 1, fontFamily: JP_SERIF_FONT, textAlign: 'center' },
-  sub: { color: C.sub, fontSize: 12.5, marginTop: 4, marginBottom: 10, textAlign: 'center' },
+  heading: { textAlign: 'center' },
+  sub: { marginTop: 4, marginBottom: 10, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 10 },
   pressed: { backgroundColor: 'rgba(255,255,255,0.06)' },
   icon: { width: 24, alignItems: 'center' },
-  label: { flex: 1, color: C.text, fontSize: 15, letterSpacing: 0.6 },
+  label: { flex: 1 },
   labelDanger: { color: '#F2A7B4' },
   done: { marginTop: 8, alignSelf: 'stretch', paddingVertical: 13, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(96,206,224,0.45)', alignItems: 'center' },
-  doneText: { color: C.text, fontSize: 14, letterSpacing: 2 },
 });
 
 export default TrackActionSheet;

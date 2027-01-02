@@ -11,7 +11,7 @@
  */
 
 import { Platform } from 'react-native';
-import { japaneseFont } from './skiaFonts';
+import { cardFont, type CardFont } from './skiaFonts';
 import {
   Skia,
   matchFont,
@@ -125,8 +125,8 @@ function wrap(text: string, fs: number, maxW: number, font: SkFont | null, maxLi
 
 const JP_FONT = Platform.select({ ios: 'Hiragino Mincho ProN', default: 'serif' });
 
-function makeFont(size: number, weight: string = '400', family: string = JP_FONT ?? 'serif'): SkFont | null {
-  const bundled = japaneseFont(size);
+function makeFont(size: number, weight: string = '400', family: string = JP_FONT ?? 'serif', kind: CardFont = 'sans'): SkFont | null {
+  const bundled = cardFont(size, kind);
   if (bundled) return bundled;
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -359,8 +359,9 @@ function printAlum(
   color: string,
   letterSpacingPx: number,
   align: 'l' | 'c' | 'r' = 'c',
+  kind: CardFont = 'sans',
 ): number {
-  const font = makeFont(fs, weight, INK_FONT);
+  const font = makeFont(fs, weight, INK_FONT, kind);
   if (!font) return 0;
   const paint = Skia.Paint();
   paint.setColor(Skia.Color(color));
@@ -414,7 +415,7 @@ export function renderAluminumInkPixels(
     // FluxRing を外したぶん、2 行と中段の開始位置（STACK_TOP）を同じだけ上げる。
     // タイトル 52px / weight600 / 字間6px（文字が詰まって見えるとの指摘のため
     // 2px→6pxへ拡大）
-    printAlum(c, data.title, cx, 196, 52, '600', alum(1), 6, 'c');
+    printAlum(c, data.title, cx, 196, 52, '600', alum(1), 6, 'c', 'serif'); // 曲名は Noto Serif JP
     // No.（彫り込み・字間6px）※通し番号
     carve(c, data.no ?? data.serial ?? 'No. 001', cx, 284, 38, '500', 6, 'c');
 
@@ -625,8 +626,9 @@ function drawSpaced(
   color: string,
   lsEm: number,
   align: 'l' | 'c' | 'r' = 'l',
+  kind: CardFont = 'sans',
 ) {
-  const font = makeFont(fs);
+  const font = makeFont(fs, '400', undefined, kind);
   if (!font) return;
   const paint = Skia.Paint();
   paint.setColor(Skia.Color(color));
@@ -713,7 +715,7 @@ export async function renderStoryBackPixels(
     drawSpaced(c, 'TAP', (REF_W - 16) * f, 22.2 * f, 9 * f, 'rgba(66,80,112,0.92)', 0.16, 'r');
 
     // タイトル（fs23 中央 #46527A）
-    drawSpaced(c, data.title, W / 2, 66 * f, 23 * f, '#46527A', 0.08, 'c');
+    drawSpaced(c, data.title, W / 2, 66 * f, 23 * f, '#46527A', 0.08, 'c', 'serif');
 
     // Story（fs12.5 lh1.7 字間.03em 最大5行 #3B4A72・左寄せ）
     if (data.story) {

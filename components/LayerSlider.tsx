@@ -10,9 +10,9 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, PanResponder, LayoutChangeEvent } from 'react-native';
+import { View, StyleSheet, PanResponder, LayoutChangeEvent } from 'react-native';
 import { COLOR, RADIUS } from '../constants/design-tokens';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
+import { UiText } from './text/UiText';
 
 type Props = {
   label: string;
@@ -91,8 +91,8 @@ export const LayerSlider: React.FC<Props> = ({
   return (
     <View style={styles.row}>
       <View style={styles.labelRow}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.value}>{display}</Text>
+        <UiText kind="sub">{label}</UiText>
+        <UiText kind="sub" style={styles.value}>{display}</UiText>
       </View>
       <View
         ref={trackRef}
@@ -112,8 +112,7 @@ export const LayerSlider: React.FC<Props> = ({
 const styles = StyleSheet.create({
   row: { gap: 8 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.24, fontFamily: JP_SERIF_FONT },
-  value: { color: COLOR.textPrimary, fontSize: 12, fontFamily: NUM_FONT },
+  value: {},
   track: {
     height: THUMB,
     justifyContent: 'center',

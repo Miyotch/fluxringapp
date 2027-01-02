@@ -4,12 +4,14 @@
  * 参照 HTML の 4 モード（new / exist / login / notice）を、実アプリでは
  * セッション・オンボ済み・規約同意状態から App.tsx が決定して渡す。
  *   ・launch : ワードマークのみ 1.2 秒
- *   ・p0     : オンボーディング横スワイプ 4 面（用途 / 所有 / 再現不能 / 入口）
+ *   ・p0     : 初めて登録する人。ログイン画面の上に、支給のオンボーディング（3 枚。
+ *              components/onboarding）を重ね、薄れて消えるとログイン画面が現れる
+ *   ・entry  : 新規登録の入口（同意のチェック → 新規作成 / Google / Apple）
  *   ・post   : 登録後 3 ステップ（表示名 → 情景 → 無料カード2枚付与）
  *   ・login  : 登録済・セッションなし（メール/パスワード＋Google/Apple）
  *   ・reset  : パスワード再設定（成否を明かさない文面）
  * 規約同意:
- *   ・新規: P0 4枚目の「利用規約とプライバシーポリシーに同意します」チェックボックス。
+ *   ・新規: 入口（entry）の「利用規約とプライバシーポリシーに同意します」チェックボックス。
  *     チェックするまで 新規作成 / Google / Apple は押せない。認証できたら
  *     lib/termsConsent.recordConsent で users/{uid} に同意の版を記録する。
  *   ・既存（改定時の再同意）: ここではなく、アプリ本体の上に出すダイアログ
@@ -20,7 +22,7 @@
  *   Google は下部のフック内蔵ボタン（未設定時はクラッシュ回避のため分離）。
  *   新規作成（new）は screens/AuthScreen.tsx（mode="signup"）でメール/パスワード
  *   を収集し signUp を実行、成功後に post（表示名→情景→ギフト）へ進む。
- *   P0 4枚目の Google/Apple ボタンは従来どおり post を経ずそのままアプリへ入る。
+ *   入口の Google/Apple ボタンは従来どおり post を経ずそのままアプリへ入る。
  */
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
@@ -28,7 +30,7 @@ import {
   View,
   Text,
   Image,
-  TextInput,
+
   Pressable,
   ScrollView,
   StyleSheet,
@@ -58,7 +60,6 @@ import { NebulaBand } from '../components/NebulaBand';
 import { Wordmark } from '../components/Wordmark';
 import { AppleButton } from '../components/AppleButton';
 import { GoogleIcon } from '../components/icons';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import {
   GOOGLE_WEB_CLIENT_ID,
   GOOGLE_IOS_CLIENT_ID,
@@ -71,14 +72,18 @@ import { signIn, signInWithGoogleToken } from '../lib/firebaseAuth';
 import { useLaunchCopy } from '../lib/launchCopy';
 import { useI18n } from '../lib/i18n';
 import { useTopInset } from '../lib/safeArea';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { AuthScreen } from './AuthScreen';
+import Onboarding from '../components/onboarding/src/Onboarding';
+import { restoreAudioMode } from '../lib/audio';
 import { LegalDocModal, type LegalDocKind } from '../components/LegalDocModal';
 import { useRequiredConsent, recordConsent } from '../lib/termsConsent';
 import { HOME_INTRO } from '../constants/design-tokens';
+import { UiText, UiTextInput } from '../components/text/UiText';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const MINCHO = JP_SERIF_FONT;
 const C = {
   // ページ地。ローンチ〜オンボーディングだけの専用値（flux_ring_launch_onboarding_spec）。
   // app.json の splash/backgroundColor と同じ #0E0C20 にして、ネイティブ起動画面から
@@ -189,8 +194,8 @@ const FlatArtCard: React.FC<{ w: number }> = ({ w }) => {
     >
       <Wordmark width={w * 0.55} color="#ECEEF7" opacity={0.92} />
       <View style={{ width: 30, height: 1, marginVertical: 17, backgroundColor: 'rgba(96,206,224,0.6)' }} />
-      <Text style={{ fontSize: 9, letterSpacing: 3, color: 'rgba(236,238,247,0.42)', marginBottom: 7 }}>{l("調律")}</Text>
-      <Text style={{ fontSize: 13.5, letterSpacing: 2, color: '#60CEE0', fontFamily: NUM_FONT }}>432Hz</Text>
+      <UiText kind="serial" style={{ marginBottom: 7 }}>{l("調律")}</UiText>
+      <UiText kind="time" color="#60CEE0">432Hz</UiText>
     </View>
   );
 };
@@ -247,7 +252,7 @@ const GoogleAuthButton: React.FC<{
       accessibilityState={{ disabled: busy || disabled }}
     >
       <GoogleIcon size={15} />
-      <Text style={s.btnLabel}>{label}</Text>
+      <UiText kind="button" style={s.btnLabel}>{label}</UiText>
     </Pressable>
   );
 };
@@ -260,7 +265,7 @@ const SocialButtons: React.FC<{
   setBusy: (b: boolean) => void;
   setError: (m: string | null) => void;
   onAuthenticated: () => void;
-  /** 規約に未同意など、押せない状態（P0 の同意チェック前） */
+  /** 規約に未同意など、押せない状態（入口の同意チェック前） */
   disabled?: boolean;
 }> = ({ googleLabel, appleLabel, busy, setBusy, setError, onAuthenticated, disabled = false }) => { const l = useLaunchCopy(); return (
   <>
@@ -280,7 +285,7 @@ const SocialButtons: React.FC<{
         disabled={disabled}
       >
         <GoogleIcon size={15} />
-        <Text style={s.btnLabel}>{googleLabel}</Text>
+        <UiText kind="button" style={s.btnLabel}>{googleLabel}</UiText>
       </Pressable>
     )}
     {APPLE_SIGNIN_ENABLED && (
@@ -303,6 +308,19 @@ const SocialButtons: React.FC<{
 // 本体
 // ══════════════════════════════════════════════════════════════
 
+/**
+ * 初めて登録する人だけに出すオンボーディング。終わったとき・途中で外れたときは、
+ * 部品が変えた音の設定を曲の再生用へ戻す。
+ */
+const FirstRunOnboarding: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const insets = useSafeAreaInsets();
+  useEffect(() => () => { restoreAudioMode(); }, []);
+  return <Onboarding insets={insets} onDone={onDone} />;
+};
+
+/** オンボーディングが画面を覆い終わるまで、下のログイン画面を見せない時間 */
+const COVER_MS = 600;
+
 // 'app' = セッション有効 → launch 後そのままアプリへ（exist モード）
 export type LaunchScreen = 'p0' | 'login' | 'app';
 
@@ -315,7 +333,7 @@ type Props = {
   onCompleteSignup: (info: { name: string; scene: string }) => void;
 };
 
-type Screen = 'launch' | 'p0' | 'auth' | 'post' | 'login';
+type Screen = 'launch' | 'entry' | 'auth' | 'post' | 'login';
 
 export const LaunchFlow: React.FC<Props> = ({
   initialScreen,
@@ -323,9 +341,12 @@ export const LaunchFlow: React.FC<Props> = ({
   onCompleteSignup,
 }) => {
   const [screen, setScreen] = useState<Screen>('launch');
+  // オンボーディング（初めて登録する人だけ）。出ている間、下のログイン画面は操作も読み上げもさせない
+  const [onboarding, setOnboarding] = useState(false);
+  const [covered, setCovered] = useState(initialScreen !== 'p0');
   const { lang } = useI18n();
 
-  // 新規登録の同意（P0 のチェックボックス）を、認証できた直後に記録する。
+  // 新規登録の同意（入口のチェックボックス）を、認証できた直後に記録する。
   // 記録する版は、チェックした時点で表示していた legal_docs の版（読めなければ同梱の版）。
   // 書き込みに失敗しても先へは進める。記録が無ければアプリ本体で再同意のダイアログが出る。
   const required = useRequiredConsent();
@@ -401,7 +422,7 @@ export const LaunchFlow: React.FC<Props> = ({
         if (!fin) return;
         // 'app'（セッション有効）は下の timer が暗転ごとアプリへ渡すので、
         // ここでは画面を差し替えるぶんだけを扱う。
-        if (initialScreen !== 'app') runOnJS(setScreen)(initialScreen);
+        if (initialScreen !== 'app') runOnJS(endLaunch)();
       }),
     );
     // ワードマークが引き始める 790ms に、次の一手を重ねる。
@@ -410,12 +431,28 @@ export const LaunchFlow: React.FC<Props> = ({
     //   ・それ以外: 天の川を灯し始める。ワードマークの退場と入れ替わりになり、
     //     1.2 秒でオンボーディング／ログインが出る頃には地ができている。
     const id = setTimeout(
-      () => (initialScreen === 'app' ? leave(410, onEnterApp) : revealSky()),
+      () => {
+        if (initialScreen === 'app') leave(410, onEnterApp);
+        else if (initialScreen === 'login') revealSky(); // 'p0' は下の covered で灯す
+      },
       790,
     );
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const endLaunch = useCallback(() => {
+    setOnboarding(initialScreen === 'p0');
+    setScreen('login');
+  }, [initialScreen]);
+  // 覆い終わってから天の川とログイン画面を下に用意する（先に出すと一瞬見えてしまう）
+  useEffect(() => {
+    if (!onboarding) return;
+    const id = setTimeout(() => {
+      setCovered(true);
+      revealSky();
+    }, COVER_MS);
+    return () => clearTimeout(id);
+  }, [onboarding, revealSky]);
   const launchStyle = useAnimatedStyle(() => ({ opacity: launchOp.value }));
 
   return (
@@ -431,7 +468,7 @@ export const LaunchFlow: React.FC<Props> = ({
           style={[StyleSheet.absoluteFill, { opacity: skyOp }]}
           pointerEvents="none"
         >
-          <NebulaBand />
+          <NebulaBand paused={onboarding} />
         </RNAnimated.View>
 
         {screen === 'launch' && (
@@ -442,11 +479,12 @@ export const LaunchFlow: React.FC<Props> = ({
           </View>
         )}
 
-        {screen === 'p0' && (
+        {screen === 'entry' && (
           <P0
+            entryOnly
             onSignup={() => setScreen('auth')}
             onEnterApp={() => {
-              // P0 の Google / Apple はチェックボックスに同意してからしか押せない
+              // 入口の Google / Apple はチェックボックスに同意してからしか押せない
               recordSignupConsent();
               leaveToApp();
             }}
@@ -459,7 +497,7 @@ export const LaunchFlow: React.FC<Props> = ({
             mode="signup"
             onSwitchMode={() => setScreen('login')}
             onAuthenticated={() => {
-              // AuthScreen へは P0 の同意チェックを経てしか来ない
+              // AuthScreen へは入口の同意チェックを経てしか来ない
               recordSignupConsent();
               setScreen('post');
             }}
@@ -473,18 +511,26 @@ export const LaunchFlow: React.FC<Props> = ({
         )}
 
         {screen === 'login' && (
-          <LoginScreen
-            onEnterApp={leaveToApp}
-            onToSignup={() => setScreen('p0')}
-          />
+          <View
+            style={[StyleSheet.absoluteFill, !covered && { opacity: 0 }]}
+            pointerEvents={onboarding ? 'none' : 'auto'}
+            accessibilityElementsHidden={onboarding}
+            importantForAccessibility={onboarding ? 'no-hide-descendants' : 'auto'}
+          >
+            <LoginScreen
+              onEnterApp={leaveToApp}
+              onToSignup={() => setScreen('entry')}
+            />
+          </View>
         )}
+        {onboarding && <FirstRunOnboarding onDone={() => setOnboarding(false)} />}
 
       </RNAnimated.View>
     </View>
   );
 };
 
-// ══════════════ 規約同意のチェックボックス（P0 4枚目）══════════════
+// ══════════════ 規約同意のチェックボックス（新規登録の入口）══════════════
 // 行全体（四角＋文言）を押すとチェックが切り替わる。文言のうち「利用規約」
 // 「プライバシーポリシー」だけは全文を開くリンク（チェックは切り替えない）。
 const AgreeCheckbox: React.FC<{
@@ -521,20 +567,23 @@ const AgreeCheckbox: React.FC<{
         )}
       </View>
       {lang === 'ja' ? (
-        <Text style={s.checkText}>{terms}と{privacy}に同意します</Text>
+        <UiText kind="sub" style={s.checkText}>{terms}と{privacy}に同意します</UiText>
       ) : (
-        <Text style={s.checkText}>I agree to the {terms} and {privacy}</Text>
+        <UiText kind="sub" style={s.checkText}>I agree to the {terms} and {privacy}</UiText>
       )}
     </Pressable>
   );
 };
 
 // ══════════════ P0 オンボーディング ══════════════
-const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: () => void; preview?: boolean }> = ({
+// 新規登録の流れでは最後の「入口」だけを出す（entryOnly）。前の 3 枚は、設定の
+// 「はじめての方へ」（IntroPreview）で見られる。
+const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: () => void; preview?: boolean; entryOnly?: boolean }> = ({
   onSignup,
   onEnterApp,
   onToLogin,
   preview = false,
+  entryOnly = false,
 }) => {
   const l = useLaunchCopy();
   const { width } = useWindowDimensions();
@@ -563,7 +612,7 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable accessibilityRole="button" accessibilityLabel="日本語 / English" onPress={() => setLang(lang === 'ja' ? 'en' : 'ja')} style={{ position: 'absolute', top: 56, right: 24, zIndex: 20, padding: 12 }}><Text style={{ color: C.sub }}>日本語 / English</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="日本語 / English" onPress={() => setLang(lang === 'ja' ? 'en' : 'ja')} style={{ position: 'absolute', top: 56, right: 24, zIndex: 20, padding: 12 }}><UiText kind="sub">日本語 / English</UiText></Pressable>
       {/* 情景ウォッシュ（1枚目で見える） */}
       <SceneWash index={scene} />
 
@@ -573,10 +622,11 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScroll}
       >
+        {!entryOnly && <>
         {/* 1枚目｜用途 */}
         <View style={[s.pane, { width }]}>
           <View style={s.paneBody}>
-            <Text style={s.copy}>{l("世界は、すこし騒がしい。")}{'\n'}{l("だから、持ち歩ける静けさをつくりました。")}</Text>
+            <UiText kind="body">{l("世界は、すこし騒がしい。")}{'\n'}{l("だから、持ち歩ける静けさをつくりました。")}</UiText>
             <View style={{ marginTop: 26 }}>
               <Wordmark width={112} color={C.text} opacity={0.9} />
             </View>
@@ -589,9 +639,9 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
             <FlatArtCard w={cardW} />
           </View>
           <View style={s.paneBody}>
-            <Text style={s.copy}>{l("一枚ずつ、手作業で周波数を調律した作品を、カードとして所有します。")}{/* p2_sub（確定文言・半角括弧） */}
-              <Text style={s.copySm}>{'\n'}{l("(聴き放題サービスではありません。)")}</Text>
-            </Text>
+            <UiText kind="body">{l("一枚ずつ、手作業で周波数を調律した作品を、カードとして所有します。")}{/* p2_sub（確定文言・半角括弧） */}
+              <UiText kind="sub">{'\n'}{l("(聴き放題サービスではありません。)")}</UiText>
+            </UiText>
           </View>
         </View>
 
@@ -609,18 +659,20 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
             </View>
           </View>
           <View style={s.paneBody}>
-            <Text style={s.copy}>{l("どのカードと出会うかは、")}{'\n'}{l("その日、そのときの、めぐり合わせ。")}{'\n'}{l("一期一会を、お楽しみください。")}</Text>
+            <UiText kind="body">{l("どのカードと出会うかは、")}{'\n'}{l("その日、そのときの、めぐり合わせ。")}{'\n'}{l("一期一会を、お楽しみください。")}</UiText>
             <View style={{ marginTop: 26, alignSelf: 'flex-end' }}>
               <Wordmark width={112} color={C.text} opacity={0.9} />
             </View>
           </View>
         </View>
 
+        </>}
+
         {/* 4枚目｜入口 */}
         <View style={[s.pane, { width }]}>
           <View style={s.entry}>
-            {preview ? <Pressable style={[s.btn, s.btnPri]} onPress={onEnterApp}><Text style={s.btnLabel}>{l("戻る")}</Text></Pressable> : <>
-            <Text style={s.entryLead}>{l("はじめましょう。")}</Text>
+            {preview ? <Pressable style={[s.btn, s.btnPri]} onPress={onEnterApp}><UiText kind="button" style={s.btnLabel}>{l("戻る")}</UiText></Pressable> : <>
+            <UiText kind="sub" style={s.entryLead}>{l("はじめましょう。")}</UiText>
             <AgreeCheckbox
               checked={agreed}
               onToggle={() => setAgreed((v) => !v)}
@@ -632,7 +684,7 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
               disabled={!agreed}
               accessibilityState={{ disabled: !agreed }}
             >
-              <Text style={s.btnLabel}>{l("新規作成")}</Text>
+              <UiText kind="button" style={s.btnLabel}>{l("新規作成")}</UiText>
             </Pressable>
             <SocialButtons
               googleLabel={l("Google でログイン")}
@@ -642,12 +694,12 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
               onAuthenticated={onEnterApp}
               disabled={!agreed}
             />
-            {error && <Text style={s.errText}>{error}</Text>}
+            {error && <UiText kind="sub" style={s.errText}>{error}</UiText>}
             {!agreed && (
-              <Text style={s.agree}>{l("新規作成・Google・Apple で続けるには、同意のチェックが必要です。")}</Text>
+              <UiText kind="sub" style={s.agree}>{l("新規作成・Google・Apple で続けるには、同意のチェックが必要です。")}</UiText>
             )}
             <Pressable onPress={onToLogin} hitSlop={8} style={{ marginTop: 8, alignSelf: 'center' }}>
-              <Text style={s.toLoginLink}>{l("アカウントをお持ちの方はログイン")}</Text>
+              <UiText kind="button" style={s.toLoginLink}>{l("アカウントをお持ちの方はログイン")}</UiText>
             </Pressable>
             </>}
           </View>
@@ -658,11 +710,13 @@ const P0: React.FC<{ onSignup: () => void; onEnterApp: () => void; onToLogin: ()
       <LegalDocModal kind={doc} onClose={() => setDoc(null)} />
 
       {/* ドット */}
-      <View style={s.dots} pointerEvents="none">
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[s.dot, i === pane && s.dotOn]} />
-        ))}
-      </View>
+      {!entryOnly && (
+        <View style={s.dots} pointerEvents="none">
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} style={[s.dot, i === pane && s.dotOn]} />
+          ))}
+        </View>
+      )}
     </View>
   );
 };
@@ -701,11 +755,11 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
       {step === 'name' && (
         <>
           <View style={s.stepHead}>
-            <Text style={s.stepH2}>{l("作品に表示される")}{'\n'}{l("お名前を決めてください。")}</Text>
-            <Text style={s.stepSub}>{l("プレイリストとカードの裏面に表示されます。")}{'\n'}{l("あとから変更できます。")}</Text>
+            <UiText kind="sectionTitle">{l("作品に表示される")}{'\n'}{l("お名前を決めてください。")}</UiText>
+            <UiText kind="sub" style={s.stepSub}>{l("プレイリストとカードの裏面に表示されます。")}{'\n'}{l("あとから変更できます。")}</UiText>
           </View>
           <View style={s.stepFoot}>
-            <TextInput
+            <UiTextInput kind="body"
               style={s.nameInput}
               placeholder={l("例: ナオキ")}
               placeholderTextColor={C.sub}
@@ -714,7 +768,7 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
               maxLength={20}
             />
             <Pressable style={({ pressed }) => [s.btn, s.btnPri, pressed && s.btnPressed]} onPress={() => setStep('scene')}>
-              <Text style={s.btnLabel}>{l("決定")}</Text>
+              <UiText kind="button" style={s.btnLabel}>{l("決定")}</UiText>
             </Pressable>
             <Pressable
               style={({ pressed }) => [s.btn, s.btnGhost, { marginTop: 10 }, pressed && s.btnPressed]}
@@ -723,7 +777,7 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
                 setStep('scene');
               }}
             >
-              <Text style={s.btnGhostLabel}>{l("あとで")}</Text>
+              <UiText kind="button" style={s.btnGhostLabel}>{l("あとで")}</UiText>
             </Pressable>
           </View>
         </>
@@ -732,8 +786,8 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
       {step === 'scene' && (
         <>
           <View style={s.stepHead}>
-            <Text style={s.stepH2}>{l("いま、あなたに近い情景は")}{'\n'}{l("どれですか。")}</Text>
-            <Text style={s.stepSub}>{l("最初にお見せする作品を選ぶために使います。")}{'\n'}{l("あとから変わってもかまいません。")}</Text>
+            <UiText kind="sectionTitle">{l("いま、あなたに近い情景は")}{'\n'}{l("どれですか。")}</UiText>
+            <UiText kind="sub" style={s.stepSub}>{l("最初にお見せする作品を選ぶために使います。")}{'\n'}{l("あとから変わってもかまいません。")}</UiText>
           </View>
           <View style={s.stepFoot}>
             <View style={{ gap: 10 }}>
@@ -746,7 +800,7 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
                     setTimeout(() => setStep('gift'), 380);
                   }}
                 >
-                  <Text style={s.optLabel}>{o.label}</Text>
+                  <UiText kind="button">{o.label}</UiText>
                 </Pressable>
               ))}
             </View>
@@ -760,12 +814,12 @@ const PostSteps: React.FC<{ onDone: (info: { name: string; scene: string }) => v
             <PlaceholderArt w={112} />
             <PlaceholderArt w={112} />
           </View>
-          <Text style={s.giftText}>{l("2枚の作品を、")}{'\n'}{l("マイリストにお納めしました。")}</Text>
+          <UiText kind="body" style={s.giftText}>{l("2枚の作品を、")}{'\n'}{l("マイリストにお納めしました。")}</UiText>
           <Pressable
             style={({ pressed }) => [s.btn, s.btnPri, { width: 196, marginTop: 36 }, pressed && s.btnPressed]}
             onPress={() => onDone({ name, scene })}
           >
-            <Text style={s.btnLabel}>{l("はじめる")}</Text>
+            <UiText kind="button" style={s.btnLabel}>{l("はじめる")}</UiText>
           </Pressable>
         </View>
       )}
@@ -836,8 +890,8 @@ const LoginScreen: React.FC<{ onEnterApp: () => void; onToSignup: () => void }> 
       </View>
 
       <View style={s.field}>
-        <Text style={s.fieldLabel}>{l("メールアドレス")}</Text>
-        <TextInput
+        <UiText kind="sub" style={s.fieldLabel}>{l("メールアドレス")}</UiText>
+        <UiTextInput kind="body"
           style={[s.input, (errField === 'mail' || errField === 'both') && s.inputErr]}
           keyboardType="email-address"
           autoCapitalize="none"
@@ -851,8 +905,8 @@ const LoginScreen: React.FC<{ onEnterApp: () => void; onToSignup: () => void }> 
         />
       </View>
       <View style={s.field}>
-        <Text style={s.fieldLabel}>{l("パスワード")}</Text>
-        <TextInput
+        <UiText kind="sub" style={s.fieldLabel}>{l("パスワード")}</UiText>
+        <UiTextInput kind="body"
           style={[s.input, (errField === 'pw' || errField === 'both') && s.inputErr]}
           secureTextEntry
           value={pw}
@@ -864,18 +918,18 @@ const LoginScreen: React.FC<{ onEnterApp: () => void; onToSignup: () => void }> 
       </View>
 
       <Pressable onPress={() => setResetOpen(true)} hitSlop={8} style={s.forgot}>
-        <Text style={s.forgotText}>{l("パスワードをお忘れの方")}</Text>
+        <UiText kind="sub">{l("パスワードをお忘れの方")}</UiText>
       </Pressable>
 
-      {error && <Text style={s.loginErr}>{error}</Text>}
+      {error && <UiText kind="sub" style={s.loginErr}>{error}</UiText>}
 
       <Pressable style={({ pressed }) => [s.btn, s.btnPri, (pressed || busy) && s.btnPressed]} onPress={submit} disabled={busy}>
-        <Text style={s.btnLabel}>{busy ? l("処理中…") : l("ログイン")}</Text>
+        <UiText kind="button" style={s.btnLabel}>{busy ? l("処理中…") : l("ログイン")}</UiText>
       </Pressable>
 
       <View style={s.orline}>
         <View style={s.orRule} />
-        <Text style={s.orText}>{l("または")}</Text>
+        <UiText kind="sub">{l("または")}</UiText>
         <View style={s.orRule} />
       </View>
 
@@ -887,9 +941,9 @@ const LoginScreen: React.FC<{ onEnterApp: () => void; onToSignup: () => void }> 
         onAuthenticated={onEnterApp}
       />
 
-      <Text style={s.tosignup}>{l("アカウントをお持ちでない方は")}{'\n'}
+      <UiText kind="sub" style={s.tosignup}>{l("アカウントをお持ちでない方は")}{'\n'}
         <Text style={s.tosignupLink} onPress={onToSignup}>{l("新規登録")}</Text>
-      </Text>
+      </UiText>
 
       {/* パスワード再設定 */}
       <ResetModal visible={resetOpen} initialMail={email} onClose={() => setResetOpen(false)} />
@@ -916,10 +970,10 @@ const ResetModal: React.FC<{ visible: boolean; initialMail: string; onClose: () 
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={s.resetScrim}>
         <View style={s.resetWrap}>
-          <Text style={s.resetH2}>{l("パスワードを再設定します。")}</Text>
-          <Text style={s.resetSub}>{l("ご登録のメールアドレスあてに、")}{'\n'}{l("再設定のご案内をお送りします。")}</Text>
-          {done && <Text style={s.resetDone}>{l("ご案内をお送りしました。")}{'\n'}{l("メールをご確認ください。")}</Text>}
-          <TextInput
+          <UiText kind="sectionTitle" style={s.resetH2}>{l("パスワードを再設定します。")}</UiText>
+          <UiText kind="sub" style={s.resetSub}>{l("ご登録のメールアドレスあてに、")}{'\n'}{l("再設定のご案内をお送りします。")}</UiText>
+          {done && <UiText kind="sub" style={s.resetDone}>{l("ご案内をお送りしました。")}{'\n'}{l("メールをご確認ください。")}</UiText>}
+          <UiTextInput kind="body"
             style={s.nameInput}
             placeholder={l("メールアドレス")}
             placeholderTextColor={C.sub}
@@ -929,10 +983,10 @@ const ResetModal: React.FC<{ visible: boolean; initialMail: string; onClose: () 
             onChangeText={setMail}
           />
           <Pressable style={({ pressed }) => [s.btn, s.btnPri, pressed && s.btnPressed]} onPress={() => setDone(true)}>
-            <Text style={s.btnLabel}>{l("送信する")}</Text>
+            <UiText kind="button" style={s.btnLabel}>{l("送信する")}</UiText>
           </Pressable>
           <Pressable style={({ pressed }) => [s.btn, s.btnGhost, { marginTop: 10 }, pressed && s.btnPressed]} onPress={onClose}>
-            <Text style={s.btnGhostLabel}>{l("戻る")}</Text>
+            <UiText kind="button" style={s.btnGhostLabel}>{l("戻る")}</UiText>
           </Pressable>
         </View>
       </View>
@@ -962,20 +1016,18 @@ const s = StyleSheet.create({
   btnGhost: { borderColor: 'rgba(150,165,210,0.20)', backgroundColor: 'transparent' },
   // 規約に未同意で押せないとき
   btnDisabled: { opacity: 0.38 },
-  btnLabel: { color: C.text, fontSize: 13, letterSpacing: 1.3, fontFamily: MINCHO },
-  btnGhostLabel: { color: C.sub, fontSize: 13, letterSpacing: 1.3, fontFamily: MINCHO },
+  btnLabel: {},
+  btnGhostLabel: { color: C.sub },
 
   // P0
   pane: { flex: 1, paddingHorizontal: 30, justifyContent: 'flex-end' },
   paneBody: { marginBottom: 118 },
-  copy: { fontSize: 16.5, lineHeight: 37, letterSpacing: 1.4, color: C.text },
-  copySm: { fontSize: 12, color: C.sub, letterSpacing: 0.7, lineHeight: 24 },
   stageArea: { position: 'absolute', left: 0, right: 0, top: 96, alignItems: 'center' },
   trio: { position: 'absolute', left: 0, right: 0, top: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   trioCard: { marginHorizontal: -12 },
   entry: { marginBottom: 96, gap: 11 },
-  entryLead: { fontSize: 12.5, color: C.sub, letterSpacing: 1, lineHeight: 24, marginBottom: 14, textAlign: 'center' },
-  agree: { fontSize: 10.5, color: C.dim, lineHeight: 20, letterSpacing: 0.3, textAlign: 'center', marginTop: 6 },
+  entryLead: { marginBottom: 14, textAlign: 'center' },
+  agree: { textAlign: 'center', marginTop: 6 },
   agreeLink: { color: C.cyan, textDecorationLine: 'underline' },
   // 規約同意のチェックボックス
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center', marginBottom: 6, paddingVertical: 4 },
@@ -989,9 +1041,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   checkBoxOn: { backgroundColor: C.cyan, borderColor: C.cyan },
-  checkText: { flexShrink: 1, fontSize: 12, lineHeight: 20, color: C.text, letterSpacing: 0.4 },
-  toLoginLink: { color: C.cyan, fontSize: 12, letterSpacing: 1, fontFamily: MINCHO },
-  errText: { color: C.fuji, fontSize: 11.5, textAlign: 'center', lineHeight: 18 },
+  checkText: { flexShrink: 1 },
+  toLoginLink: { color: C.cyan },
+  errText: { color: C.fuji, textAlign: 'center' },
   dots: { position: 'absolute', left: 0, right: 0, bottom: 38, flexDirection: 'row', justifyContent: 'center', gap: 9 },
   dot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: 'rgba(148,152,190,0.34)' },
   dotOn: { backgroundColor: C.cyan },
@@ -999,8 +1051,7 @@ const s = StyleSheet.create({
   // 登録後
   postRoot: { paddingHorizontal: 30, justifyContent: 'center' },
   stepHead: { marginBottom: 26 },
-  stepH2: { fontSize: 16, letterSpacing: 1.4, lineHeight: 32, color: C.text, fontFamily: MINCHO },
-  stepSub: { fontSize: 11.5, color: C.sub, letterSpacing: 0.7, lineHeight: 23, marginTop: 10 },
+  stepSub: { marginTop: 10 },
   stepFoot: { paddingTop: 24 },
   nameInput: {
     height: 48,
@@ -1008,11 +1059,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: 'rgba(96,206,224,0.22)',
-    color: C.text,
     paddingHorizontal: 15,
-    fontSize: 14,
-    letterSpacing: 1.4,
-    fontFamily: MINCHO,
     marginBottom: 14,
   },
   opt: {
@@ -1025,46 +1072,39 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   optOn: { borderColor: C.cyan, backgroundColor: 'rgba(96,206,224,0.13)' },
-  optLabel: { color: C.text, fontSize: 13, letterSpacing: 1.3, fontFamily: MINCHO },
   giftWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   giftCards: { flexDirection: 'row', gap: 14, marginBottom: 38 },
-  giftText: { textAlign: 'center', fontSize: 14.5, lineHeight: 32, letterSpacing: 1.3, color: C.text, fontFamily: MINCHO },
+  giftText: { textAlign: 'center' },
 
   // ログイン
   loginBody: { paddingHorizontal: 30, paddingBottom: 40, flexGrow: 1 },
   field: { marginBottom: 12 },
-  fieldLabel: { fontSize: 10, letterSpacing: 2.2, color: C.sub, marginBottom: 7 },
+  fieldLabel: { marginBottom: 7 },
   input: {
     height: 48,
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: 'rgba(96,206,224,0.22)',
-    color: C.text,
     paddingHorizontal: 15,
-    fontSize: 14,
-    letterSpacing: 0.8,
-    fontFamily: MINCHO,
   },
   inputErr: { borderColor: C.fuji },
   forgot: { alignSelf: 'flex-end', marginTop: 2, marginBottom: 14 },
-  forgotText: { fontSize: 11, letterSpacing: 0.5, color: C.sub, fontFamily: MINCHO },
-  loginErr: { fontSize: 11.5, lineHeight: 18, color: C.fuji, letterSpacing: 0.5, marginBottom: 13 },
+  loginErr: { color: C.fuji, marginBottom: 13 },
   orline: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 19, marginBottom: 13 },
   orRule: { flex: 1, height: 1, backgroundColor: 'rgba(150,165,210,0.16)' },
-  orText: { color: C.dim, fontSize: 10, letterSpacing: 2 },
-  tosignup: { marginTop: 28, textAlign: 'center', fontSize: 11.5, color: C.sub, letterSpacing: 0.5, lineHeight: 24 },
-  tosignupLink: { color: C.cyan, fontSize: 12, letterSpacing: 1, fontFamily: MINCHO, textDecorationLine: 'underline' },
+  tosignup: { marginTop: 28, textAlign: 'center' },
+  tosignupLink: { color: C.cyan, textDecorationLine: 'underline' },
 
   // reset
   resetScrim: { flex: 1, backgroundColor: 'rgba(7,7,20,0.94)', justifyContent: 'center', paddingHorizontal: 30 },
   resetWrap: { width: '100%' },
-  resetH2: { fontSize: 15.5, letterSpacing: 1.4, lineHeight: 31, color: C.text, marginBottom: 10, fontFamily: MINCHO },
-  resetSub: { fontSize: 11.5, color: C.sub, letterSpacing: 0.7, lineHeight: 23, marginBottom: 22 },
-  resetDone: { fontSize: 12.5, color: C.cyan, letterSpacing: 0.7, lineHeight: 23, marginBottom: 20 },
+  resetH2: { marginBottom: 10 },
+  resetSub: { marginBottom: 22 },
+  resetDone: { color: C.cyan, marginBottom: 20 },
 
 });
 
 export default LaunchFlow;
 
-export function IntroPreview({ onClose }: { onClose: () => void }) { return <View style={s.root}><P0 preview onSignup={onClose} onEnterApp={onClose} onToLogin={onClose} /></View>; }
+export function IntroPreview({ onClose }: { onClose: () => void }) { useHardwareBack(() => onClose()); return <View style={s.root}><P0 preview onSignup={onClose} onEnterApp={onClose} onToLogin={onClose} /></View>; }

@@ -10,9 +10,9 @@
  */
 
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { COLOR, SPACE } from '../constants/design-tokens';
-import { NUM_FONT } from '../constants/fonts';
+import { UiText } from '../components/text/UiText';
 
 export type Notice = {
   id: string;
@@ -35,10 +35,10 @@ export const NotificationsList: React.FC<Props> = ({ notices, onOpen }) => (
           {n.unread && <View style={styles.unreadDot} />}
         </View>
         <View style={styles.textCol}>
-          <Text style={[styles.title, n.unread && styles.titleUnread]} numberOfLines={2}>
+          <UiText kind="body" style={[styles.title, n.unread && styles.titleUnread]} numberOfLines={2}>
             {n.title}
-          </Text>
-          <Text style={styles.date}>{n.date}</Text>
+          </UiText>
+          <UiText kind="sub" style={styles.date}>{n.date}</UiText>
         </View>
       </Pressable>
     ))}
@@ -58,10 +58,10 @@ const styles = StyleSheet.create({
   dotCol: { width: 14, paddingTop: 6, alignItems: 'center' },
   unreadDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLOR.badge },
   textCol: { flex: 1, gap: 4 },
-  title: { color: COLOR.textSecondary, fontSize: 15, letterSpacing: 0.3, lineHeight: 21 },
-  titleUnread: { color: COLOR.textPrimary, fontWeight: '500' },
+  title: { color: COLOR.textSecondary },
+  titleUnread: { color: COLOR.textPrimary },
   // 日付＝数字表記
-  date: { color: COLOR.textSecondary, fontSize: 11, letterSpacing: 0.5, fontFamily: NUM_FONT },
+  date: {},
 });
 
 export default NotificationsList;

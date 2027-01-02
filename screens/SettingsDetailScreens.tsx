@@ -18,7 +18,7 @@ import Constants from 'expo-constants';
 import {
   View,
   Text,
-  TextInput,
+
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,14 +31,16 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgLinear, Stop, Rect, Path } from 'react-native-svg';
 import { COLOR, SPACE, RADIUS } from '../constants/design-tokens';
-import { NUM_FONT, JP_SERIF_FONT } from '../constants/fonts';
 import { useT, useI18n, Lang } from '../lib/i18n';
 import { useAuthUser } from '../lib/useAuthUser';
 import { submitInquiry, type InquiryType } from '../lib/submitInquiry';
 import { useQuestionListUrl } from '../lib/remoteConfig';
 import { useTopInset, useBottomInset } from '../lib/safeArea';
+import { useHardwareBack } from '../lib/useHardwareBack';
 import { CR, CreditsBackdrop } from '../components/CreditsBackdrop';
 import { useLegalDoc, type TokushoRow } from '../lib/legalDocs';
+import { UiText, UiTextInput } from '../components/text/UiText';
+import { Wordmark } from '../components/Wordmark';
 
 // ─────────────────────────────────────────────
 // 共通サブヘッダー（戻る＋タイトル）
@@ -50,15 +52,17 @@ import { useLegalDoc, type TokushoRow } from '../lib/legalDocs';
  * 各画面でヘッダーを直書きしない。上端は SafeArea 実測 + 8px（従来の固定 52px は
  * ステータスバー44pt想定の値なので、44pt機では同じ見た目のまま Dynamic Island 機で
  * 自動的に下がる）。
+ * Android の「戻る」も、左上の「‹」と同じ動きにする。
  */
 export const SubHeader: React.FC<{ title: string; onBack: () => void }> = ({ title, onBack }) => {
   const top = useTopInset(8);
+  useHardwareBack(() => onBack());
   return (
     <View style={[s.header, { paddingTop: top }]}>
       <Pressable onPress={onBack} hitSlop={12} style={s.backBtn}>
         <Text style={s.back}>‹</Text>
       </Pressable>
-      <Text style={s.h1}>{title}</Text>
+      <UiText kind="screenTitle" style={s.h1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</UiText>
       <View style={s.backBtn} />
     </View>
   );
@@ -109,24 +113,24 @@ export const AccountScreen: React.FC<{
       <CreditsBackdrop w={screenW} h={screenH} />
       <SubHeader title={t('account.title')} onBack={onBack} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <Text style={s.acctSectionLabel}>{t('account.sec.registration')}</Text>
+        <UiText kind="sectionTitle" style={s.acctSectionLabel}>{t('account.sec.registration')}</UiText>
         <View style={s.acctCard}>
-          <Text style={s.acctLabel}>{t('account.emailLabel')}</Text>
-          <Text style={[s.acctValue, s.acctValueMono]}>{email}</Text>
+          <UiText kind="body" style={s.acctLabel}>{t('account.emailLabel')}</UiText>
+          <UiText kind="sub" style={[s.acctValue, s.acctValueMono]}>{email}</UiText>
         </View>
         <View style={s.acctCard}>
-          <Text style={s.acctLabel}>{t('account.plan')}</Text>
-          <Text style={s.acctValue}>
+          <UiText kind="body" style={s.acctLabel}>{t('account.plan')}</UiText>
+          <UiText kind="sub" style={s.acctValue}>
             {vipUnlocked ? t('account.plan.paid') : t('account.plan.free')}
-          </Text>
+          </UiText>
         </View>
 
-        <Text style={s.acctSectionLabel}>{t('account.sec.purchases')}</Text>
+        <UiText kind="sectionTitle" style={s.acctSectionLabel}>{t('account.sec.purchases')}</UiText>
         <Pressable
           style={({ pressed }) => [s.acctCard, pressed && { opacity: 0.7 }]}
           onPress={onOpenRestore}
         >
-          <Text style={s.acctLabel}>{t('settings.restore')}</Text>
+          <UiText kind="body" style={s.acctLabel}>{t('settings.restore')}</UiText>
           <Text style={s.chevron}>›</Text>
         </Pressable>
 
@@ -138,11 +142,11 @@ export const AccountScreen: React.FC<{
               setConfirmDelete(true);
             }}
           >
-            <Text style={[s.acctLabel, s.acctLabelDanger]}>{t('settings.deleteAccount')}</Text>
+            <UiText kind="body" style={[s.acctLabel, s.acctLabelDanger]}>{t('settings.deleteAccount')}</UiText>
             <Text style={[s.chevron, s.acctLabelDanger]}>›</Text>
           </Pressable>
         )}
-        <Text style={s.acctFootnote}>{t('account.planNote')}</Text>
+        <UiText kind="sub" style={s.acctFootnote}>{t('account.planNote')}</UiText>
       </ScrollView>
 
       {/* 退会の確認ポップアップ（購入情報など全消去の確認・戻る/削除する） */}
@@ -154,18 +158,18 @@ export const AccountScreen: React.FC<{
       >
         <Pressable style={s.modalScrim} onPress={() => !deleting && setConfirmDelete(false)}>
           <Pressable style={s.modalCard} onPress={() => {}}>
-            <Text style={s.modalTitle}>{t('settings.delete.title')}</Text>
-            <Text style={s.modalBody}>{t('settings.delete.body')}</Text>
-            {deleteError && <Text style={s.modalError}>{deleteError}</Text>}
+            <UiText kind="sectionTitle" style={s.modalTitle}>{t('settings.delete.title')}</UiText>
+            <UiText kind="body" style={s.modalBody}>{t('settings.delete.body')}</UiText>
+            {deleteError && <UiText kind="sub" style={s.modalError}>{deleteError}</UiText>}
 
             <Pressable
               style={({ pressed }) => [s.modalDeleteBtn, (pressed || deleting) && { opacity: 0.7 }]}
               onPress={runDelete}
               disabled={deleting}
             >
-              <Text style={s.modalDeleteLabel}>
+              <UiText kind="button" style={s.modalDeleteLabel}>
                 {deleting ? '処理中…' : t('settings.delete.confirm')}
-              </Text>
+              </UiText>
             </Pressable>
 
             <Pressable
@@ -173,7 +177,7 @@ export const AccountScreen: React.FC<{
               onPress={() => setConfirmDelete(false)}
               disabled={deleting}
             >
-              <Text style={s.modalCancelLabel}>{t('settings.delete.cancel')}</Text>
+              <UiText kind="button">{t('settings.delete.cancel')}</UiText>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -228,26 +232,26 @@ export const RestoreScreen: React.FC<{
       <CreditsBackdrop w={screenW} h={screenH} />
       <SubHeader title={t('restore.title')} onBack={onBack} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        <Text style={s.paragraph}>{t('restore.body')}</Text>
+        <UiText kind="body" style={s.paragraph}>{t('restore.body')}</UiText>
 
         <Pressable
           style={({ pressed }) => [s.primaryBtn, (pressed || status === 'busy') && { opacity: 0.7 }]}
           onPress={restore}
           disabled={status === 'busy'}
         >
-          <Text style={s.primaryLabel}>
+          <UiText kind="button">
             {status === 'busy' ? t('restore.busy') : status === 'done' ? t('restore.done') : t('restore.button')}
-          </Text>
+          </UiText>
         </Pressable>
 
         {/* 0件 / n件 / 失敗 で文言を出し分ける。0件は異常ではないので
             エラー文言にしない（そもそも購入が無いだけのことがある）。 */}
         {status === 'done' && (
-          <Text style={s.note}>
+          <UiText kind="sub" style={s.note}>
             {count === 0 ? t('restore.none') : t('restore.doneCount', { n: count })}
-          </Text>
+          </UiText>
         )}
-        {status === 'failed' && <Text style={s.note}>{t('restore.failed')}</Text>}
+        {status === 'failed' && <UiText kind="sub" style={s.note}>{t('restore.failed')}</UiText>}
       </ScrollView>
     </View>
   );
@@ -275,7 +279,7 @@ export const LanguageScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
         {LANGUAGES.map((l) => (
           <Pressable key={l.code} style={s.row} onPress={() => setLang(l.code)}>
-            <Text style={s.rowLabel}>{l.label}</Text>
+            <UiText kind="body">{l.label}</UiText>
             {lang === l.code && <Text style={s.check}>✓</Text>}
           </Pressable>
         ))}
@@ -347,10 +351,10 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       {view === 'list' && (
         <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-          <Text style={[s.paragraph, s.supportLead]}>{t('support.body')}</Text>
+          <UiText kind="body" style={[s.paragraph, s.supportLead]}>{t('support.body')}</UiText>
 
           <Pressable style={s.row} onPress={() => setView('form')}>
-            <Text style={s.rowLabel}>{t('support.inquiry')}</Text>
+            <UiText kind="body">{t('support.inquiry')}</UiText>
             <Text style={s.chevron}>›</Text>
           </Pressable>
 
@@ -358,7 +362,7 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             style={s.row}
             onPress={() => Linking.openURL(questionListUrl).catch(() => {})}
           >
-            <Text style={s.rowLabel}>{t('support.faq')}</Text>
+            <UiText kind="body">{t('support.faq')}</UiText>
             <Text style={s.chevron}>›</Text>
           </Pressable>
         </ScrollView>
@@ -370,31 +374,31 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-            <Text style={[s.paragraph, s.supportLead]}>{t('support.inquiry.lead')}</Text>
+            <UiText kind="body" style={[s.paragraph, s.supportLead]}>{t('support.inquiry.lead')}</UiText>
 
             {/* 送信元メールアドレス（編集不可・アカウントのメールをそのまま表示）。
                 自由入力にすると別人のメールアドレスを騙って送れてしまうため、
                 ログイン中アカウントの値をそのまま使う（lib/submitInquiry.ts 参照） */}
             {user?.email && (
               <View style={s.formField}>
-                <Text style={s.formLabel}>{t('support.inquiry.email')}</Text>
+                <UiText kind="sub">{t('support.inquiry.email')}</UiText>
                 <View style={[s.formInput, s.formStatic]}>
-                  <Text style={s.formStaticText}>{user.email}</Text>
+                  <UiText kind="body">{user.email}</UiText>
                 </View>
               </View>
             )}
 
             <View style={s.formField}>
-              <Text style={s.formLabel}>{t('support.inquiry.type')}</Text>
+              <UiText kind="sub">{t('support.inquiry.type')}</UiText>
               <Pressable
                 style={[s.formInput, s.formSelect]}
                 onPress={() => setTypeOpen((o) => !o)}
                 accessibilityRole="button"
                 accessibilityLabel={t('support.inquiry.type')}
               >
-                <Text style={s.formSelectValue}>
+                <UiText kind="body">
                   {t(INQUIRY_TYPES.find((opt) => opt.key === type)?.labelKey ?? '')}
-                </Text>
+                </UiText>
                 <Text style={s.formSelectChevron}>{typeOpen ? '︿' : '﹀'}</Text>
               </Pressable>
               {typeOpen && (
@@ -411,7 +415,7 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                         setTypeOpen(false);
                       }}
                     >
-                      <Text style={s.rowLabel}>{t(opt.labelKey)}</Text>
+                      <UiText kind="body">{t(opt.labelKey)}</UiText>
                       {type === opt.key && <Text style={s.check}>✓</Text>}
                     </Pressable>
                   ))}
@@ -420,8 +424,9 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </View>
 
             <View style={s.formField}>
-              <Text style={s.formLabel}>{t('support.inquiry.message')}</Text>
-              <TextInput
+              <UiText kind="sub">{t('support.inquiry.message')}</UiText>
+              <UiTextInput
+                kind="body"
                 style={[s.formInput, s.formInputMulti]}
                 value={message}
                 onChangeText={setMessage}
@@ -433,16 +438,16 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               />
             </View>
 
-            {error && <Text style={s.formError}>{error}</Text>}
+            {error && <UiText kind="sub" style={s.formError}>{error}</UiText>}
 
             <Pressable
               style={({ pressed }) => [s.primaryBtn, (pressed || submitting) && { opacity: 0.7 }]}
               onPress={handleSubmit}
               disabled={submitting}
             >
-              <Text style={s.primaryLabel}>
+              <UiText kind="button">
                 {submitting ? t('support.inquiry.sending') : t('support.inquiry.submit')}
-              </Text>
+              </UiText>
             </Pressable>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -450,10 +455,10 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       {view === 'sent' && (
         <View style={s.sentWrap}>
-          <Text style={s.modalTitle}>{t('support.inquiry.sentTitle')}</Text>
-          <Text style={[s.paragraph, { textAlign: 'center', marginTop: SPACE.sm }]}>
+          <UiText kind="sectionTitle" style={s.modalTitle}>{t('support.inquiry.sentTitle')}</UiText>
+          <UiText kind="body" style={[s.paragraph, { textAlign: 'center', marginTop: SPACE.sm }]}>
             {t('support.inquiry.sentMessage')}
-          </Text>
+          </UiText>
           {/* 元の画面（サポート一覧）へ戻れるようにする。設定まで抜けてしまう
               onBack ではなく、フォームを開く前にいた一覧へ戻す */}
           <Pressable
@@ -464,7 +469,7 @@ export const SupportScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               setView('list');
             }}
           >
-            <Text style={s.primaryLabel}>{t('support.inquiry.backToList')}</Text>
+            <UiText kind="button">{t('support.inquiry.backToList')}</UiText>
           </Pressable>
         </View>
       )}
@@ -487,17 +492,17 @@ export type DocKind = 'thanks' | 'terms' | 'privacy' | 'tokushoho';
 // 「仮置き / 要確認」バッジ
 const TokushoBadge: React.FC<{ label: string }> = ({ label }) => (
   <View style={tk.badge}>
-    <Text style={tk.badgeText}>{label}</Text>
+    <UiText kind="meta" style={tk.badgeText}>{label}</UiText>
   </View>
 );
 
 const TokushoRowView: React.FC<{ row: TokushoRow }> = ({ row }) => (
   <View style={tk.row}>
-    <Text style={tk.dt}>{row.label}</Text>
+    <UiText kind="sectionTitle" style={tk.dt}>{row.label}</UiText>
     <View style={tk.dd}>
       {row.value != null && (
         <View style={tk.valueLine}>
-          <Text style={tk.ddText}>{row.value}</Text>
+          <UiText kind="body">{row.value}</UiText>
           {row.badge && <TokushoBadge label={row.badge} />}
         </View>
       )}
@@ -508,7 +513,7 @@ const TokushoRowView: React.FC<{ row: TokushoRow }> = ({ row }) => (
             const badge = item.badge ?? item.badgeInText;
             return (
               <View key={i} style={tk.listItem}>
-                <Text style={tk.ddText}>{item.text}</Text>
+                <UiText kind="body">{item.text}</UiText>
                 {badge && <TokushoBadge label={badge} />}
               </View>
             );
@@ -517,7 +522,7 @@ const TokushoRowView: React.FC<{ row: TokushoRow }> = ({ row }) => (
       )}
       {row.note && (
         <View style={tk.noteLine}>
-          <Text style={tk.note}>{row.note}</Text>
+          <UiText kind="sub" style={tk.note}>{row.note}</UiText>
           {row.badgeInNote && <TokushoBadge label={row.badgeInNote} />}
         </View>
       )}
@@ -539,7 +544,7 @@ const TokushohoScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {rows.map((row, i) => (
           <TokushoRowView key={`${row.label}-${i}`} row={row} />
         ))}
-        {footer && <Text style={tk.foot}>{footer}</Text>}
+        {footer && <UiText kind="sub" style={tk.foot}>{footer}</UiText>}
       </ScrollView>
     </View>
   );
@@ -557,30 +562,29 @@ const TK = {
 } as const;
 
 const tk = StyleSheet.create({
-  // CreditsBackdrop の外周色（CR.deepest、後方で定義のためここでは直値）と揃える
-  root: { flex: 1, backgroundColor: '#05040c' },
+  // CreditsBackdrop の外周色と揃える
+  root: { flex: 1, backgroundColor: CR.deepest },
   body: { paddingHorizontal: 24, paddingBottom: 96 },
   row: { paddingVertical: 19, borderBottomWidth: 1, borderBottomColor: TK.line },
   // タイトル(項目名)16px・内容13pxの指示により、dt/ddTextの大小関係を入れ替えた
-  dt: { fontSize: 16, color: TK.sub, letterSpacing: 0.6, marginBottom: 6, fontFamily: JP_SERIF_FONT },
+  dt: { marginBottom: 6 },
   dd: { gap: 4 },
   // 数字が並ぶため EB Garamond（等幅寄りの数字グリフ）を当てる。和文はOSフォールバック。
   // 内容は指示により 13。行間は同じ13px向けの note と揃えて22にした
   // （旧16px向けの30.4のままだと13pxに対して行間が空きすぎるため）
-  ddText: { fontSize: 13, color: TK.ink, lineHeight: 22, fontFamily: NUM_FONT },
   valueLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   list: { gap: 2 },
   listItem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 6, paddingVertical: 2 },
   noteLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 },
-  note: { fontSize: 13, color: TK.sub, lineHeight: 22, fontFamily: NUM_FONT },
+  note: {},
   badge: {
     borderWidth: 1,
     borderColor: TK.pendingBorder,
     borderRadius: 3,
     paddingHorizontal: 6,
   },
-  badgeText: { fontSize: 12, color: TK.pending, fontFamily: NUM_FONT },
-  foot: { marginTop: 48, fontSize: 11, color: TK.sub, letterSpacing: 0.55, fontFamily: NUM_FONT },
+  badgeText: { color: TK.pending },
+  foot: { marginTop: 48 },
 });
 
 // CR / CreditsBackdrop（CREDITS 画面と同じ背景）は components/CreditsBackdrop.tsx へ
@@ -638,8 +642,8 @@ const CreditsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         showsVerticalScrollIndicator={false}
       >
         <View style={cs.founderBlock}>
-          <Text style={cs.roleLabel}>{founder.role}</Text>
-          <Text style={cs.personName}>{founder.name}</Text>
+          <UiText kind="meta" style={cs.roleLabel}>{founder.role}</UiText>
+          <UiText kind="body" style={cs.personName}>{founder.name}</UiText>
           <FadeLine w={20} h={1} color={CR.cyan} style={cs.founderLine} />
         </View>
 
@@ -648,12 +652,12 @@ const CreditsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <View style={cs.crewList}>
           {crewGroups.map((g) => (
             <View key={g.role} style={cs.crewRow}>
-              <Text style={cs.roleLabel}>{g.role}</Text>
+              <UiText kind="meta" style={cs.roleLabel}>{g.role}</UiText>
               {/* 同じ役職が複数人のときは、役職を1回だけ出して名前を横に並べる
                   （入りきらなければ折り返す） */}
               <View style={cs.nameRow}>
                 {g.names.map((n, i) => (
-                  <Text key={`${n}-${i}`} style={cs.personName}>{n}</Text>
+                  <UiText kind="body" key={`${n}-${i}`} style={cs.personName}>{n}</UiText>
                 ))}
               </View>
             </View>
@@ -661,15 +665,19 @@ const CreditsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </View>
 
         <View style={cs.footerWrap}>
-          <Text style={cs.footerMark}>FluxRing</Text>
-          <Text style={[cs.footerMark, cs.footerMarkDim]}>Operated by Numéro.8</Text>
+          <Wordmark width={112} />
+          <UiText kind="meta" style={[cs.footerMark, cs.footerMarkDim]}>Operated by Numéro.8</UiText>
+          {/* 書体のライセンス表示（SIL OFL 1.1）。全文は assets/fonts の OFL_*.txt */}
+          <UiText kind="serial" numberOfLines={0} style={cs.fontCredit}>
+            {'Fonts: Noto Sans JP, Noto Serif JP, Spectral, EB Garamond\nSIL Open Font License 1.1 (openfontlicense.org)'}
+          </UiText>
         </View>
       </ScrollView>
     </View>
   );
 };
 
-// CREDITS 専用スタイル（他画面の s とは独立。フォントは欧文名の並びのため EB Garamond 統一）
+// CREDITS 専用スタイル（他画面の s とは独立。書体は components/text/AppText.tsx の決まり）
 const cs = StyleSheet.create({
   root: { flex: 1, backgroundColor: CR.deepest },
   // ヘッダーは共通の SubHeader に統一したので、この画面固有のヘッダー定義は持たない。
@@ -683,32 +691,19 @@ const cs = StyleSheet.create({
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
   // role-label: 10px / 字間.2em(=2.0) / --sub / uppercase / weight400
   roleLabel: {
-    color: CR.sub,
-    fontSize: 10,
-    letterSpacing: 2.0,
     textTransform: 'uppercase',
-    fontWeight: '400',
-    fontFamily: NUM_FONT,
   },
   // person-name: 15px / 字間.04em(=0.6) / --text / weight400 / marginTop 6
   personName: {
-    color: CR.text,
-    fontSize: 15,
-    letterSpacing: 0.6,
-    fontWeight: '400',
     marginTop: 6,
-    fontFamily: NUM_FONT,
   },
   footerWrap: { alignItems: 'center', marginTop: 46, gap: 6 },
-  // footer-mark: 9px / 字間.3em(=2.7) / --tertiary / uppercase。2行目のみ opacity 0.55
+  // footer-mark: 参照の --tertiary（白30%）と opacity 0.55 は藍色の上で読めないため、明るくしている
   footerMark: {
-    color: CR.tertiary,
-    fontSize: 10,
-    letterSpacing: 1,
     textTransform: 'uppercase',
-    fontFamily: NUM_FONT,
   },
-  footerMarkDim: { opacity: 0.55 },
+  fontCredit: { textAlign: 'center', marginTop: 18 },
+  footerMarkDim: { opacity: 0.8 },
 });
 
 export const DocumentScreen: React.FC<{ kind: DocKind; onBack: () => void }> = ({
@@ -739,11 +734,11 @@ const TextDocScreen: React.FC<{ kind: 'terms' | 'privacy'; onBack: () => void }>
       <CreditsBackdrop w={screenW} h={screenH} />
       <SubHeader title={t(`doc.${kind}`)} onBack={onBack} />
       <ScrollView contentContainerStyle={s.body} showsVerticalScrollIndicator={false}>
-        {docBody.lead && <Text style={s.docLead}>{docBody.lead}</Text>}
+        {docBody.lead && <UiText kind="body" style={s.docLead}>{docBody.lead}</UiText>}
         {docBody.sections.map((sec, i) => (
           <View key={sec.heading ?? i} style={s.docSection}>
-            {sec.heading && <Text style={s.docHeading}>{sec.heading}</Text>}
-            <Text style={s.docBody}>{sec.body}</Text>
+            {sec.heading && <UiText kind="sectionTitle" numberOfLines={0}>{sec.heading}</UiText>}
+            <UiText kind="body">{sec.body}</UiText>
           </View>
         ))}
       </ScrollView>
@@ -792,12 +787,12 @@ export const InfoScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               onPress={() => setDoc(r.kind)}
               accessibilityRole="button"
             >
-              <Text style={s.infoLabel}>{r.label}</Text>
+              <UiText kind="body" style={s.infoLabel}>{r.label}</UiText>
               <Text style={s.chevron}>›</Text>
             </Pressable>
           ))}
         </View>
-        <Text style={s.version}>{t('settings.version', { v: APP_VERSION })}</Text>
+        <UiText kind="sub" style={s.version}>{t('settings.version', { v: APP_VERSION })}</UiText>
       </ScrollView>
     </View>
   );
@@ -825,21 +820,13 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
   infoLabel: {
-    color: COLOR.textPrimary,
-    fontSize: 14,
-    letterSpacing: 0.28,
     flex: 1,
     paddingRight: SPACE.sm,
-    fontFamily: JP_SERIF_FONT,
   },
   // バージョン番号＝数字表記
   version: {
-    fontFamily: NUM_FONT,
     marginTop: SPACE.lg,
-    color: COLOR.textSecondary,
-    fontSize: 11,
     textAlign: 'center',
-    letterSpacing: 0.5,
     opacity: 0.7,
   },
 
@@ -860,21 +847,12 @@ const s = StyleSheet.create({
   h1: {
     flex: 1,
     textAlign: 'center',
-    color: COLOR.textPrimary,
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: 0.32,
-    fontFamily: JP_SERIF_FONT,
   },
   body: { paddingHorizontal: SPACE.lg, paddingBottom: 48, gap: SPACE.md },
 
   // ── アカウント画面専用（カード型リスト）──
   acctSectionLabel: {
-    color: COLOR.textSecondary,
-    fontSize: 11,
-    letterSpacing: 0.22,
     marginTop: SPACE.xs,
-    fontFamily: JP_SERIF_FONT,
   },
   // 情報行（メールアドレス/ご利用プラン）と遷移行（購入の復元/削除）で共通の枠
   acctCard: {
@@ -889,19 +867,15 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
   acctCardDanger: { borderColor: 'rgba(255,59,48,0.35)' },
-  acctLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.28, fontFamily: JP_SERIF_FONT },
+  acctLabel: {},
   acctLabelDanger: { color: COLOR.badge },
   // 既定は和文（ご利用プラン等）。メールアドレスは acctValueMono を重ねて欧文にする
-  acctValue: { color: COLOR.textSecondary, fontSize: 13, letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
-  acctValueMono: { fontFamily: NUM_FONT, letterSpacing: 0 },
+  // 長いメールアドレスは枠の中で折り返す
+  acctValue: { flexShrink: 1, marginLeft: SPACE.md, textAlign: 'right' },
+  acctValueMono: {},
   acctFootnote: {
-    color: COLOR.textSecondary,
-    fontSize: 12,
-    lineHeight: 19,
-    letterSpacing: 0.24,
     opacity: 0.85,
     marginTop: SPACE.xs,
-    fontFamily: JP_SERIF_FONT,
   },
 
   row: {
@@ -912,28 +886,20 @@ const s = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLOR.border,
   },
-  rowLabel: { color: COLOR.textPrimary, fontSize: 15, letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
   chevron: { color: COLOR.textSecondary, fontSize: 18 },
   check: { color: COLOR.auraCyan, fontSize: 16 },
 
-  paragraph: { color: COLOR.textSecondary, fontSize: 14, lineHeight: 23, letterSpacing: 0.28, fontFamily: JP_SERIF_FONT },
+  paragraph: {},
   // サポート画面: タイトル(SubHeader)と本文の間に2行分（lineHeight23×2）の余白を追加
   supportLead: { marginTop: 46 },
   docLead: {
-    color: COLOR.textSecondary,
-    fontSize: 15,
-    lineHeight: 25,
-    letterSpacing: 0.26,
     marginBottom: SPACE.xs,
-    fontFamily: JP_SERIF_FONT,
   },
   docSection: { gap: 6 },
   // タイトル(見出し)16px・内容(本文)13pxの指示により、見出しはそのまま・本文はここで縮小
-  docHeading: { color: COLOR.textPrimary, fontSize: 16, fontWeight: '700', letterSpacing: 0.32, fontFamily: JP_SERIF_FONT },
   // 本文は指示により 16 → 13。行間は tk.note と同じ13px向けの値(22)に合わせた
   // （16px向けの29のままだと13pxに対して行間が空きすぎるため）
-  docBody: { color: COLOR.textPrimary, fontSize: 13, lineHeight: 22, letterSpacing: 0.32, fontFamily: JP_SERIF_FONT },
-  note: { color: COLOR.auraCyan, fontSize: 13, textAlign: 'center', letterSpacing: 0.26, fontFamily: JP_SERIF_FONT },
+  note: { color: COLOR.auraCyan, textAlign: 'center' },
 
   primaryBtn: {
     paddingVertical: 15,
@@ -943,30 +909,23 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(96,206,224,0.08)',
     alignItems: 'center',
   },
-  primaryLabel: { color: COLOR.textPrimary, fontSize: 15, fontWeight: '600', letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
 
   // ── サポート「お問い合わせ」フォーム ──
   formField: { gap: 6 },
-  formLabel: { color: COLOR.textSecondary, fontSize: 12, letterSpacing: 0.24, fontFamily: JP_SERIF_FONT },
   formInput: {
     borderWidth: 1,
     borderColor: COLOR.border,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACE.md,
     paddingVertical: 12,
-    color: COLOR.textPrimary,
-    fontSize: 14,
-    fontFamily: JP_SERIF_FONT,
     backgroundColor: 'rgba(34,36,69,0.30)',
   },
   formInputMulti: { height: 140, paddingTop: 12 },
   // 送信元メールアドレス（編集不可の表示専用行）。枠は formInput と同じにして
   // フォーム内の見た目を揃えつつ、地色を少し弱めて「編集できない」ことを示す
   formStatic: { backgroundColor: 'rgba(34,36,69,0.18)' },
-  formStaticText: { color: COLOR.textSecondary, fontSize: 14, fontFamily: JP_SERIF_FONT },
   // お問い合わせの種類（プルダウン）
   formSelect: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  formSelectValue: { color: COLOR.textPrimary, fontSize: 14, fontFamily: JP_SERIF_FONT },
   formSelectChevron: { color: COLOR.textSecondary, fontSize: 12 },
   formSelectMenu: {
     marginTop: 6,
@@ -985,7 +944,7 @@ const s = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: COLOR.border,
   },
-  formError: { color: COLOR.badge, fontSize: 12.5, lineHeight: 19, letterSpacing: 0.24 },
+  formError: { color: COLOR.badge },
   sentWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.xl },
   sentBtn: { alignSelf: 'stretch', marginTop: SPACE.xl },
 
@@ -1008,22 +967,12 @@ const s = StyleSheet.create({
     gap: SPACE.sm,
   },
   modalTitle: {
-    color: COLOR.textPrimary,
-    fontSize: 17,
-    fontWeight: '700',
-    letterSpacing: 0.34,
     textAlign: 'center',
-    fontFamily: JP_SERIF_FONT,
   },
   modalBody: {
-    color: COLOR.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
     textAlign: 'center',
-    letterSpacing: 0.26,
-    fontFamily: JP_SERIF_FONT,
   },
-  modalError: { color: COLOR.badge, fontSize: 12, textAlign: 'center', letterSpacing: 0.24, fontFamily: JP_SERIF_FONT },
+  modalError: { color: COLOR.badge, textAlign: 'center' },
   modalDeleteBtn: {
     marginTop: SPACE.sm,
     paddingVertical: 14,
@@ -1033,9 +982,8 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,59,48,0.12)',
     alignItems: 'center',
   },
-  modalDeleteLabel: { color: COLOR.badge, fontSize: 15, fontWeight: '700', letterSpacing: 0.3, fontFamily: JP_SERIF_FONT },
+  modalDeleteLabel: { color: COLOR.badge },
   modalCancelBtn: { paddingVertical: 12, alignItems: 'center' },
-  modalCancelLabel: { color: COLOR.textPrimary, fontSize: 14, letterSpacing: 0.28, fontFamily: JP_SERIF_FONT },
 });
 
 export default DocumentScreen;

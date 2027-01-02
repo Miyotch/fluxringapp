@@ -66,6 +66,8 @@ const JA: Dict = {
   'buy.restoreHint': 'すでにご購入の方は、設定 →「購入の復元」から。',
   // 金額タップのスクリーンリーダー用（金額そのものは読み上げでは目的が伝わらない）
   'buy.a11yPrice': '購入する {price}',
+  'buy.priceLoading': '価格を確認しています…',
+  'buy.priceNone': '価格を表示できません',
   // プレイリスト（2026-09-24 にコレクションから改称。内部のキーは collection のまま）
   'collection.title': 'プレイリスト',
   'collection.all': 'すべて',
@@ -93,7 +95,7 @@ const JA: Dict = {
   // 実体のある 001〜005 の先は Coming Soon に置き換える
   'collection.comingSoon': 'Coming Soon',
   // マイプレイリスト（スロット形式。1 は所有曲すべて、2 以降は自分で作る）
-  'playlist.allOwned': '所有カード',
+  'playlist.allOwned': 'マイリスト',
   'playlist.new': '新しいプレイリスト',
   'playlist.defaultName': 'プレイリスト {n}',
   'playlist.count': '{n} 曲',
@@ -329,6 +331,8 @@ const EN: Dict = {
   'buy.pending': 'Your payment is awaiting approval. The work will join My List once it is approved.',
   'buy.restoreHint': 'Already purchased? Restore from Settings → Restore Purchases.',
   'buy.a11yPrice': 'Buy for {price}',
+  'buy.priceLoading': 'Checking the price…',
+  'buy.priceNone': 'Price unavailable',
   'collection.title': 'Playlists',
   'collection.all': 'All',
   'collection.owned': 'My List',
@@ -350,7 +354,7 @@ const EN: Dict = {
   'collection.ownedHere': 'You own this',
   'collection.wishHere': 'On your wishlist',
   'collection.comingSoon': 'Coming Soon',
-  'playlist.allOwned': 'Owned cards',
+  'playlist.allOwned': 'My List',
   'playlist.new': 'New playlist',
   'playlist.defaultName': 'Playlist {n}',
   'playlist.count': '{n} tracks',

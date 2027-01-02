@@ -49,6 +49,7 @@ import {
 } from './ownership'
 import { recordMockPurchase } from './purchaseHistory'
 import { isIapVerifyConfigured } from '../constants/iapConfig'
+import { formatPrice, TRACK_PRICE_JPY } from '../constants/pricing'
 
 /**
  * busy のまま何のイベントも来なかったときに、モーダルを閉じられる状態へ戻すまでの時間(ms)。
@@ -74,6 +75,20 @@ const MOCK_PURCHASES = !isIapVerifyConfigured
 /** モック購入で「busy」表示を見せる時間(ms)。0だと演出前に一瞬で完了してしまう */
 const MOCK_PURCHASE_DELAY_MS = 700
 
+/**
+ * 購入済みかの確認を待つ上限(ms)。通信できないときに、ボタンが押せないままにならないための
+ * 安全弁。過ぎたあとに購入済みの曲を押しても、ストアが already_owned を返すので二重の課金にはならない。
+ */
+const OWNERSHIP_CHECK_MAX_MS = 8000
+/** ストアの価格の取得を待つ上限(ms)。過ぎたら「取れなかった」として、もう一度試せるようにする */
+const PRICE_FETCH_MAX_MS = 15000
+
+/**
+ * 表示価格の状態。価格はストアから取れたものだけを見せる（固定の金額で代用しない）。
+ *   ready=取れた / loading=確認中 / unavailable=ストアから何も取れない / not_registered=この曲だけ無い
+ */
+export type PriceState = 'ready' | 'loading' | 'unavailable' | 'not_registered'
+
 /** PurchaseModal の見た目とそのまま対応する状態 */
 export type PurchaseUiState = 'idle' | 'busy' | 'failed' | 'cancelled' | 'pending'
 
@@ -81,8 +96,13 @@ export type PurchaseController = {
   state: PurchaseUiState
   /** state === 'failed' のときだけ意味を持つ */
   reason?: PurchaseFailReason
-  /** ストアのローカライズ表示価格。未取得なら undefined（呼び出し側が pricing.ts へフォールバック） */
+  /** ストアのローカライズ表示価格。未取得なら undefined（固定の金額で代用しない） */
   displayPriceOf: (trackId: string) => string | undefined
+  priceStateOf: (trackId: string) => PriceState
+  /** 価格を取り直す（購入画面を開いたときに未取得なら呼ぶ） */
+  refreshPrices: () => void
+  /** 購入済みかの確認が済んだか。false の間は「購入する」を押させない */
+  ownershipReady: boolean
   /** ストアから商品が1件も引けていない（未登録／審査未通過／有償アプリ契約未完了） */
   notRegistered: boolean
   /**
@@ -114,6 +134,13 @@ export function usePurchaseFlow(): PurchaseFlow {
   const [localOwned, setLocalOwned] = useState<string[]>([])
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [notRegistered, setNotRegistered] = useState(false)
+  const [priceLoading, setPriceLoading] = useState(true)
+  const priceFetchRef = useRef<Promise<void> | null>(null)
+  // 購入済みかの確認: Firestore の所有権と、ストアの未完了の購入の両方が済んだら true
+  const [remoteChecked, setRemoteChecked] = useState(false)
+  const [storeChecked, setStoreChecked] = useState(MOCK_PURCHASES)
+  const [ownershipTimedOut, setOwnershipTimedOut] = useState(false)
+  const ownershipReady = (remoteChecked && storeChecked) || ownershipTimedOut
   // start() は再生成したくないので、判定は ref 経由で読む
   const notRegisteredRef = useRef(false)
   notRegisteredRef.current = notRegistered
@@ -153,6 +180,35 @@ export function usePurchaseFlow(): PurchaseFlow {
     successSubs.current.forEach((cb) => {
       try { cb(trackId) } catch { /* 購読者側の例外でフローを止めない */ }
     })
+  }, [])
+
+  useEffect(() => {
+    if (ownershipReady) return
+    const timer = setTimeout(() => setOwnershipTimedOut(true), OWNERSHIP_CHECK_MAX_MS)
+    return () => clearTimeout(timer)
+  }, [ownershipReady])
+
+  // ── 価格の取得（同時に1本だけ。取れなかったときは、すでにある価格を消さない）──
+  const refreshPrices = useCallback(() => {
+    if (MOCK_PURCHASES || priceFetchRef.current) return priceFetchRef.current ?? Promise.resolve()
+    setPriceLoading(true)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const run = Promise.race([
+      loadStorePrices(),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), PRICE_FETCH_MAX_MS) }),
+    ])
+      .then((store) => {
+        if (store && !store.notRegistered) setPrices(store.byTrackId)
+        if (store) setNotRegistered(store.notRegistered)
+      })
+      .catch(() => { /* 取れなかった扱い（priceStateOf が unavailable を返す） */ })
+      .finally(() => {
+        if (timer) clearTimeout(timer)
+        priceFetchRef.current = null
+        setPriceLoading(false)
+      })
+    priceFetchRef.current = run
+    return run
   }, [])
 
   // ── 購入結果の受け口（リスナ・start 失敗の両方がここへ集まる）──
@@ -240,6 +296,8 @@ export function usePurchaseFlow(): PurchaseFlow {
     })
 
     ;(async () => {
+      // 価格は待たせない。購入済みの確認と並べて取る
+      refreshPrices()
       await connect()
       if (!alive) return
 
@@ -247,12 +305,9 @@ export function usePurchaseFlow(): PurchaseFlow {
       const collected = await collectPendingPurchases()
       if (!alive) return
       collected.trackIds.forEach((id) => grantLocally(id))
-
-      const store = await loadStorePrices()
-      if (!alive) return
-      setPrices(store.byTrackId)
-      setNotRegistered(store.notRegistered)
-    })().catch(() => { /* 課金が使えなくても起動は続ける */ })
+    })()
+      .catch(() => { /* 課金が使えなくても起動は続ける */ })
+      .finally(() => { if (alive) setStoreChecked(true) })
 
     return () => {
       alive = false
@@ -260,7 +315,7 @@ export function usePurchaseFlow(): PurchaseFlow {
       clearWatchdog()
       disconnect().catch(() => {})
     }
-  }, [clearWatchdog, grantLocally])
+  }, [clearWatchdog, grantLocally, refreshPrices])
 
   // ── Firestore の所有権を購読（ユーザー確定後）──
   useEffect(() => {
@@ -279,7 +334,12 @@ export function usePurchaseFlow(): PurchaseFlow {
         setRemoteOwned([])
         setLocalOwned([])
         if (prevUid) clearCachedOwnedIds(prevUid).catch(() => {})
+        setRemoteChecked(true) // 未ログイン＝確かめる所有権が無い
         return
+      }
+      if (uid !== prevUid) {
+        setRemoteChecked(false)
+        setOwnershipTimedOut(false)
       }
 
       // 起動直後のちらつき防止。真正性は無い＝表示専用
@@ -291,6 +351,9 @@ export function usePurchaseFlow(): PurchaseFlow {
       unsubOwned = subscribeOwnedIds(uid, (ids) => {
         if (uidRef.current !== uid) return
         setRemoteOwned(ids)
+        setRemoteChecked(true)
+      }, () => {
+        if (uidRef.current === uid) setRemoteChecked(true)
       })
     })
 
@@ -376,7 +439,19 @@ export function usePurchaseFlow(): PurchaseFlow {
     setReason(undefined)
   }, [clearWatchdog])
 
-  const displayPriceOf = useCallback((trackId: string) => prices[trackId], [prices])
+  // モック中はストアにつながないので、標準単価をストアの価格の代わりに見せる（本物の課金では使わない）
+  const displayPriceOf = useCallback(
+    (trackId: string) => (MOCK_PURCHASES ? formatPrice(TRACK_PRICE_JPY) : prices[trackId]),
+    [prices],
+  )
+  const priceStateOf = useCallback(
+    (trackId: string): PriceState => {
+      if (displayPriceOf(trackId)) return 'ready'
+      if (priceLoading) return 'loading'
+      return Object.keys(prices).length === 0 ? 'unavailable' : 'not_registered'
+    },
+    [displayPriceOf, priceLoading, prices],
+  )
 
   const onSuccess = useCallback((cb: (trackId: string) => void) => {
     successSubs.current.add(cb)
@@ -390,8 +465,8 @@ export function usePurchaseFlow(): PurchaseFlow {
   }, [grantLocally])
 
   const controller = useMemo<PurchaseController>(
-    () => ({ state, reason, displayPriceOf, notRegistered, start, dismiss, onSuccess }),
-    [state, reason, displayPriceOf, notRegistered, start, dismiss, onSuccess],
+    () => ({ state, reason, displayPriceOf, priceStateOf, refreshPrices, ownershipReady, notRegistered, start, dismiss, onSuccess }),
+    [state, reason, displayPriceOf, priceStateOf, refreshPrices, ownershipReady, notRegistered, start, dismiss, onSuccess],
   )
 
   return { controller, ownedIds, restore }

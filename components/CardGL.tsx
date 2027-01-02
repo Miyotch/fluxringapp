@@ -1414,6 +1414,11 @@ export const CardGL: React.FC<CardGLProps> = ({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: (_e, g) => canRotate && Math.abs(g.dx) + Math.abs(g.dy) > 2,
         onPanResponderTerminationRequest: () => !canRotate,
+        // Android では、既定（true）のままだとここで指を受け取った時点で、親の横スワイプ
+        // （RNGH の Pan）が取り消される。表面ではスワイプを親に任せるので占有しない。
+        // 描画キャンバスがカードより大きく、左右の余白の指もここへ届くため、余白から
+        // 始めたスワイプが効かないことがあった（2026-12-31 実機で確認）
+        onShouldBlockNativeResponder: () => canRotate,
         onPanResponderGrant: (e) => {
           glKick.current(); // demand ループを起こす（以後は useFrame が自走）
           const s = spin.current;

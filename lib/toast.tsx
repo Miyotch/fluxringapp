@@ -7,9 +7,9 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
-import { JP_SERIF_FONT } from '../constants/fonts';
+import { UiText } from '../components/text/UiText';
 
 type Msg = { id: number; text: string };
 let seq = 0;
@@ -45,7 +45,7 @@ export const ToastHost: React.FC<{ bottom: number }> = ({ bottom }) => {
       pointerEvents="none"
       accessibilityLiveRegion="polite"
     >
-      <Text style={styles.text} numberOfLines={2}>{msg.text}</Text>
+      <UiText kind="sub" style={styles.text} numberOfLines={2}>{msg.text}</UiText>
     </Animated.View>
   );
 };
@@ -64,9 +64,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: 'rgba(236,238,247,0.96)',
     color: '#0B0B1D',
-    fontSize: 13,
-    letterSpacing: 0.5,
-    fontFamily: JP_SERIF_FONT,
     textAlign: 'center',
   },
 });

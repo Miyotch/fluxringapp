@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated as RNAnimated, Easing, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated as RNAnimated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { EqBars } from './EqBars';
@@ -25,6 +25,7 @@ import { usePlaybackOptional } from '../lib/playback';
 import { useBottomInset } from '../lib/safeArea';
 import { formatDuration, sumDurations, useDurations } from '../lib/durations';
 import type { Playlist } from '../lib/usePlaylists';
+import { UiText } from './text/UiText';
 
 /** シートでウィッシュリストを表す目印 */
 export const WISHLIST_KEY = '__wish__';
@@ -131,7 +132,7 @@ export const PlaylistMenu: React.FC<Props> = ({
             accessibilityLabel={`${name}、${meta}`}
           >
             <View style={styles.dotCol}>{on && <View style={styles.dot} />}</View>
-            <Text
+            <UiText kind="body"
               style={[
                 kind === 'list' ? styles.name : styles.nameSys,
                 on ? styles.nameOn : kind === 'list' && styles.nameOff,
@@ -139,9 +140,9 @@ export const PlaylistMenu: React.FC<Props> = ({
               numberOfLines={1}
             >
               {name}
-            </Text>
+            </UiText>
             {live && <EqBars active={!!pb?.playing} keepIdle />}
-            <Text style={[styles.meta, !on && styles.metaOff]}>{meta}</Text>
+            <UiText kind="sub" style={[styles.meta, !on && styles.metaOff]}>{meta}</UiText>
           </Pressable>
           {canEdit && (
             <Pressable
@@ -163,29 +164,29 @@ export const PlaylistMenu: React.FC<Props> = ({
               onPress={() => onEdit(key)}
               accessibilityRole="button"
             >
-              <Text style={styles.subText}>{t('playlist.edit')}</Text>
+              <UiText kind="button" style={styles.subText}>{t('playlist.edit')}</UiText>
             </Pressable>
             <Pressable
               style={({ pressed }) => [styles.subBtn, styles.subDanger, pressed && styles.pressed]}
               onPress={() => setEdit({ id: key, mode: 'confirm' })}
               accessibilityRole="button"
             >
-              <Text style={[styles.subText, { color: C.danger }]}>{t('playlist.deleteShort')}</Text>
+              <UiText kind="button" style={[styles.subText, { color: C.danger }]}>{t('playlist.deleteShort')}</UiText>
             </Pressable>
           </Animated.View>
         )}
 
         {open && edit?.mode === 'confirm' && (
           <Animated.View entering={FadeIn.duration(140)} style={[styles.sub, styles.confirm]}>
-            <Text style={styles.confirmText}>{t('playlist.deleteConfirm', { name })}</Text>
-            <Text style={styles.confirmNote}>{t('playlist.deleteNote')}</Text>
+            <UiText kind="body">{t('playlist.deleteConfirm', { name })}</UiText>
+            <UiText kind="sub">{t('playlist.deleteNote')}</UiText>
             <View style={styles.confirmBtns}>
               <Pressable
                 style={({ pressed }) => [styles.subBtn, pressed && styles.pressed]}
                 onPress={() => setEdit(null)}
                 accessibilityRole="button"
               >
-                <Text style={[styles.subText, { color: C.dim }]}>{t('playlist.cancel')}</Text>
+                <UiText kind="button" style={[styles.subText, { color: C.dim }]}>{t('playlist.cancel')}</UiText>
               </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.subBtn, styles.deleteFill, pressed && styles.pressed]}
@@ -195,7 +196,7 @@ export const PlaylistMenu: React.FC<Props> = ({
                 }}
                 accessibilityRole="button"
               >
-                <Text style={[styles.subText, { color: '#fff' }]}>{t('playlist.deleteDo')}</Text>
+                <UiText kind="button" style={[styles.subText, { color: '#fff' }]}>{t('playlist.deleteDo')}</UiText>
               </Pressable>
             </View>
           </Animated.View>
@@ -215,7 +216,7 @@ export const PlaylistMenu: React.FC<Props> = ({
           <RNAnimated.View style={[styles.sheet, { paddingBottom: bottom, transform: [{ translateY: sheetY }] }]}>
             <View style={styles.handle} />
             <View style={styles.head}>
-              <Text style={styles.headTitle}>{t('playlist.choose')}</Text>
+              <UiText kind="sectionTitle">{t('playlist.choose')}</UiText>
             </View>
 
             <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled" bounces={false}>
@@ -231,8 +232,8 @@ export const PlaylistMenu: React.FC<Props> = ({
                 onPress={onNew}
                 accessibilityRole="button"
               >
-                <Text style={styles.addPlus}>＋</Text>
-                <Text style={styles.addText}>{t('playlist.new')}</Text>
+                <UiText kind="button" style={styles.addPlus}>＋</UiText>
+                <UiText kind="button" style={styles.addText}>{t('playlist.new')}</UiText>
               </Pressable>
             </View>
           </RNAnimated.View>
@@ -288,7 +289,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingBottom: 14,
   },
-  headTitle: { color: C.text, fontSize: 17, fontWeight: '500', letterSpacing: 1 },
   rowWrap: { marginHorizontal: 14, borderRadius: 12 },
   rowWrapOpen: { backgroundColor: 'rgba(255,255,255,0.04)' },
   line: { flexDirection: 'row', alignItems: 'center' },
@@ -325,11 +325,11 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 0 },
   },
-  name: { flex: 1, minWidth: 0, color: C.text, fontSize: 16, letterSpacing: 0.5 },
-  nameOff: { color: C.sub, fontWeight: '300' },
-  nameSys: { flex: 1, minWidth: 0, color: C.sub, fontSize: 15, fontWeight: '300', letterSpacing: 0.5 },
-  nameOn: { color: C.text, fontWeight: '400' },
-  meta: { color: C.dim, fontSize: 11, letterSpacing: 0.7, fontVariant: ['tabular-nums'] },
+  name: { flex: 1, minWidth: 0 },
+  nameOff: { color: C.sub },
+  nameSys: { flex: 1, minWidth: 0, color: C.sub },
+  nameOn: { color: C.text },
+  meta: {},
   metaOff: { color: C.faint },
   more: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
   dots: { gap: 3, alignItems: 'center' },
@@ -344,10 +344,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(96,206,224,0.16)',
   },
   subDanger: { borderColor: 'rgba(255,120,120,0.35)' },
-  subText: { color: C.text, fontSize: 13, letterSpacing: 0.6 },
+  subText: {},
   confirm: { flexDirection: 'column', gap: 6 },
-  confirmText: { color: C.text, fontSize: 13, lineHeight: 20 },
-  confirmNote: { color: C.dim, fontSize: 11 },
   confirmBtns: { flexDirection: 'row', gap: 8, marginTop: 4 },
   deleteFill: { backgroundColor: '#E05A5A', borderColor: '#E05A5A' },
   addWrap: { paddingTop: 22, paddingHorizontal: 28 },
@@ -361,8 +359,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  addPlus: { color: C.cyan, fontSize: 14 },
-  addText: { color: C.cyan, fontSize: 14, letterSpacing: 0.8 },
+  addPlus: { color: C.cyan },
+  addText: { color: C.cyan },
 });
 
 export default PlaylistMenu;
