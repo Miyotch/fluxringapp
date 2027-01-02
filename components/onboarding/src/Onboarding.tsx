@@ -1,4 +1,4 @@
-// FLUX RING のオンボーディング（3枚）。初めて登録する人にだけ出します。
+// FLUX RING のオンボーディング（3枚）。初めて登録する人に出すほか、設定の「はじめての方へ」でも見られます。
 // 1 世界は少し騒がしい → 2 静けさを手に入れるアプリ → 3 FLUX RING → 今ある登録・ログイン画面
 // 今ある画面の上に重ねて置きます。3枚目の後に薄れて消え、下の画面がそのまま現れます。
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
@@ -18,6 +18,8 @@ export type OnboardingProps = {
   onDone: () => void;
   /** 上に別の画面を重ねている間は true。描画と音を止めます */
   paused?: boolean;
+  /** 曲の再生中に開いた時は true。ホワイトノイズを鳴らさず、音の印も出しません */
+  silent?: boolean;
   /** 照合用：この状態で止めて描く。製品では渡しません */
   freeze?: Partial<Frame>;
 };
@@ -46,12 +48,12 @@ export default function Onboarding(props: OnboardingProps) {
   );
 }
 
-function Screen({ size, insets, paused = false, freeze, onDone }: OnboardingProps & { size: { w: number; h: number } }) {
+function Screen({ size, insets, paused = false, silent = false, freeze, onDone }: OnboardingProps & { size: { w: number; h: number } }) {
   const L = useMemo(() => layout(size.w, size.h, insets.top, insets.bottom), [size.w, size.h, insets.top, insets.bottom]);
   const sky = L.tablet ? SKY.tablet : SKY.phone;
   const noise = useNoise();
   const [page, setPage] = useState(0);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(silent);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const failedRef = useRef(false);
@@ -62,7 +64,7 @@ function Screen({ size, insets, paused = false, freeze, onDone }: OnboardingProp
     stay: 0, hold: false, drag: null as number | null, page: 0,
     move: null as null | { from: number; to: number; t: number; d: number; ease: (k: number) => number },
     cut: null as null | { to: number; t: number },
-    reduced: false, reader: false, muted: false, done: false, front: true,
+    reduced: false, reader: false, muted: silent, done: false, front: true,
     waveAt: 0, waited: 0, read: 0,
   }).current;
   const live = useRef({ L, paused, freeze, onDone });
@@ -363,14 +365,16 @@ function Screen({ size, insets, paused = false, freeze, onDone }: OnboardingProp
         })}
       </View>
 
-      <Pressable
-        style={[styles.mute, { top: L.muteTop }]}
-        onPress={() => setMute(!now.muted)}
-        accessibilityRole="button"
-        accessibilityLabel={muted ? '音を出す' : '音を消す'}
-      >
-        <Image source={muted ? UI.soundOff : UI.soundOn} style={styles.muteIcon} />
-      </Pressable>
+      {silent ? null : (
+        <Pressable
+          style={[styles.mute, { top: L.muteTop }]}
+          onPress={() => setMute(!now.muted)}
+          accessibilityRole="button"
+          accessibilityLabel={muted ? '音を出す' : '音を消す'}
+        >
+          <Image source={muted ? UI.soundOff : UI.soundOn} style={styles.muteIcon} />
+        </Pressable>
+      )}
       <Animated.View style={[StyleSheet.absoluteFill, styles.veil, { opacity: a.veil }]} pointerEvents="none" />
     </Animated.View>
   );
