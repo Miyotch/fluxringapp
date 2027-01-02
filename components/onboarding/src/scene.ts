@@ -48,10 +48,15 @@ void main(){v=a;vec2 q=uRect.xy+a*uRect.zw;gl_Position=vec4(q.x/uView.x*2.-1.,1.
 const IMAGE_FS = H + `varying vec2 v;uniform sampler2D x;uniform vec4 uSrc,uCalm;uniform float uAlpha,uPre,uK;
 void main(){vec4 c=texture2D(x,uSrc.xy+v*uSrc.zw);if(uPre>.5)c.rgb*=c.a;gl_FragColor=c*uAlpha*(1.-uK*(1.-smoothstep(.7,1.,length((v-uCalm.xy)/uCalm.zw))));}`;
 
-/** 星雲：ホームと同じ絵を、渦のある流れに乗せる。16秒周期の流れを二枚ずらして継ぎ目を消す */
+/** 星雲：ホームと同じ絵を、渦のある流れに乗せる。16秒周期の流れを二枚ずらして継ぎ目を消す
+ *  格子の乱数 j は整数だけで計算する。h は GPU ごとの小さな誤差で値が大きく変わり、
+ *  格子の境目で星雲に横の段差が出るため、仕上げの細かいざらつきにだけ使う */
 const NEBULA_FS = H + `varying vec2 v;uniform sampler2D x;uniform float t,r,g,d;
 float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float q(float x){return mod(x+.5,121.)-.5;}
+float m1(float x){return q((22.*x+1.)*x);}
+float j(vec2 i){return (m1(q(m1(q(i.x+110.))+i.y+40.))+.5)/121.;}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(j(i),j(i+vec2(1,0)),f.x),mix(j(i+vec2(0,1)),j(i+vec2(1,1)),f.x),f.y);}
 float s(vec2 p){return n(p*2.1+vec2(3.1,t*.035))+.42*n(p*4.7+vec2(t*.05,9.7));}
 vec2 fl(vec2 p){const float e=.03;return vec2(s(p+vec2(0,e))-s(p-vec2(0,e)),s(p-vec2(e,0))-s(p+vec2(e,0)))/(2.*e);}
 vec3 k(vec2 p){p=(p-.5)*.8+.5;vec3 c=vec3(0);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*vec2(.009/r,.009);vec2 z=clamp(p+o,.002,.998);c+=texture2D(x,vec2(z.x,1.-z.y)).rgb;}return c*.25;}
